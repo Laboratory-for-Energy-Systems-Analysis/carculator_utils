@@ -4,6 +4,100 @@ import numpy as np
 import xarray as xr
 
 
+def annual_mix(
+    generation, calendar_years, technologies, custom_mix=None, horizon_policy="hold"
+):
+    """Return one normalized generation mix for each requested calendar year.
+
+    Unlike :func:`lifetime_mix`, this function performs no averaging. Endpoint
+    values are held outside the source horizon unless ``horizon_policy="error"``.
+    A custom mix must explicitly cover the requested calendar years, preventing
+    a cohort-year array from being mistaken for an operating-year trajectory.
+    """
+    if horizon_policy not in ("hold", "error"):
+        raise ValueError("Annual electricity horizon policy must be 'hold' or 'error'.")
+    years = np.asarray(calendar_years)
+    if (
+        years.ndim != 1
+        or years.size == 0
+        or years.dtype.kind not in "iu"
+        or len(np.unique(years)) != len(years)
+    ):
+        raise ValueError(
+            "Calendar years must be a nonempty sequence of unique integers."
+        )
+    technologies = list(technologies)
+    if len(set(technologies)) != len(technologies) or not technologies:
+        raise ValueError("Electricity technologies must be unique and nonempty.")
+
+    if custom_mix is not None:
+        if isinstance(custom_mix, xr.DataArray):
+            if set(custom_mix.dims) != {"calendar_year", "technology"}:
+                raise ValueError(
+                    "A temporal custom electricity mix needs calendar_year and technology dimensions."
+                )
+            for dim, labels in (
+                ("calendar_year", years),
+                ("technology", technologies),
+            ):
+                if not custom_mix.get_index(dim).is_unique or set(
+                    custom_mix[dim].values
+                ) != set(labels):
+                    raise ValueError(
+                        f"Temporal custom electricity mix {dim} coordinates must match exactly."
+                    )
+            values = custom_mix.sel(
+                calendar_year=years, technology=technologies
+            ).values.astype(float, copy=True)
+        else:
+            values = np.asarray(custom_mix, dtype=float)
+            expected = (len(years), len(technologies))
+            if values.shape != expected:
+                raise ValueError(
+                    f"Temporal custom electricity mix must have shape {expected}; got {values.shape}."
+                )
+            values = values.copy()
+    else:
+        if set(generation.dims) != {"year", "variable"}:
+            raise ValueError("Generation data needs year and variable dimensions.")
+        if not generation.get_index("year").is_unique:
+            raise ValueError("Generation years must be unique.")
+        missing = set(technologies) - set(generation.coords["variable"].values)
+        if missing:
+            raise ValueError(
+                f"Generation data is missing technologies: {sorted(missing)}."
+            )
+        source = generation.sel(variable=technologies).sortby("year")
+        source_years = source.year.values.astype(int)
+        if horizon_policy == "error" and (
+            years.min() < source_years.min() or years.max() > source_years.max()
+        ):
+            raise ValueError(
+                f"Calendar years {years.min()}--{years.max()} exceed electricity "
+                f"coverage {source_years.min()}--{source_years.max()}."
+            )
+        values = np.stack(
+            [
+                np.interp(years, source_years, source.sel(variable=t).values)
+                for t in technologies
+            ],
+            axis=1,
+        )
+
+    if not np.isfinite(values).all() or (values < -1e-12).any():
+        raise ValueError("Annual electricity mixes must be finite and nonnegative.")
+    values = np.clip(values, 0, None)
+    totals = values.sum(axis=1, keepdims=True)
+    if (totals <= 0).any() or not np.allclose(totals, 1, rtol=0, atol=1e-7):
+        raise ValueError("Each annual electricity mix must sum to one.")
+    return xr.DataArray(
+        values / totals,
+        dims=("calendar_year", "technology"),
+        coords={"calendar_year": years, "technology": technologies},
+        attrs={"horizon_policy": horizon_policy},
+    )
+
+
 def lifetime_mix(
     array, generation, technologies, custom_mix=None, horizon_policy="hold"
 ):

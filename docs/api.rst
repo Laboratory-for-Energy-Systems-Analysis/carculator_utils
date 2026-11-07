@@ -51,6 +51,12 @@ Inventory calculation
 .. automodule:: carculator_utils.inventory
     :members:
 
+Calendar-year lifecycle scheduling
+----------------------------------
+
+.. automodule:: carculator_utils.temporal
+    :members:
+
 Inventory export
 ----------------
 

@@ -13,7 +13,7 @@ import pytest
 import xarray as xr
 
 from carculator_utils.array import fill_xarray_from_input_parameters
-from carculator_utils.inventory_electricity import lifetime_mix
+from carculator_utils.inventory_electricity import annual_mix, lifetime_mix
 
 CASES = [
     ("carculator", "Car", "Medium", "BEV", "pkm", {}),
@@ -85,6 +85,53 @@ def small_inputs():
         coords={"year": [2025, 2030], "variable": ["coal", "wind"]},
     )
     return data, generation
+
+
+def test_annual_mix_interpolates_calendar_years_without_lifetime_averaging():
+    _, generation = small_inputs()
+    result = annual_mix(generation, [2025, 2027, 2030, 2040], ["coal", "wind"])
+    np.testing.assert_allclose(
+        result.values,
+        [[1, 0], [0.6, 0.4], [0, 1], [0, 1]],
+    )
+    assert result.dims == ("calendar_year", "technology")
+
+
+def test_annual_mix_error_horizon_rejects_unsupported_years():
+    _, generation = small_inputs()
+    with pytest.raises(ValueError, match="exceed electricity coverage"):
+        annual_mix(generation, [2024, 2025], ["coal", "wind"], horizon_policy="error")
+
+
+def test_temporal_custom_mix_requires_calendar_coordinates_and_exact_coverage():
+    _, generation = small_inputs()
+    custom = xr.DataArray(
+        [[0.25, 0.75], [0.1, 0.9]],
+        dims=("calendar_year", "technology"),
+        coords={
+            "calendar_year": [2025, 2026],
+            "technology": ["coal", "wind"],
+        },
+    )
+    xr.testing.assert_identical(
+        annual_mix(
+            generation,
+            [2026, 2025],
+            ["wind", "coal"],
+            custom,
+        ),
+        xr.DataArray(
+            [[0.9, 0.1], [0.75, 0.25]],
+            dims=("calendar_year", "technology"),
+            coords={
+                "calendar_year": [2026, 2025],
+                "technology": ["wind", "coal"],
+            },
+            attrs={"horizon_policy": "hold"},
+        ),
+    )
+    with pytest.raises(ValueError, match="calendar_year.*match exactly"):
+        annual_mix(generation, [2025], ["coal", "wind"], custom)
 
 
 def test_each_sample_gets_its_own_annual_average():

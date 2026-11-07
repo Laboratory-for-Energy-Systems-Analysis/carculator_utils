@@ -17,6 +17,7 @@ __all__ = (
     "BackgroundSystemModel",
     "ExportInventory",
     "VehicleInputParameters",
+    "TemporalPolicy",
 )
 from pathlib import Path
 
@@ -29,6 +30,7 @@ from .driving_cycles import get_standard_driving_cycle_and_gradient
 from .hot_emissions import HotEmissionsModel
 from .inventory import Inventory
 from .noise_emissions import NoiseEmissionsModel
+from .temporal import TemporalPolicy
 from .vehicle_input_parameters import VehicleInputParameters
 
 

@@ -41,6 +41,7 @@ Inputs and assumptions
    methane_leakage
    carbon_accounting
    electricity_lifetime
+   temporal_lca
    electricity_scenarios
    electricity_coverage
    bev_target_range_issue

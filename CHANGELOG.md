@@ -4,6 +4,15 @@ Notable user-facing changes to `carculator_utils`.
 
 ## [Unreleased]
 
+- Add optional calendar-year lifecycle scheduling and LCIA across car, truck,
+  bus and two-wheeler inventories. Preserve cohort and event-year coordinates,
+  exact annual distance, discrete component replacements, final end of life,
+  annual electricity and background characterization, explicit normalization,
+  and an auditable conserving event ledger. Maintenance defaults to annual
+  family service frequencies converted with each vehicle's assumed annual
+  mileage; passenger-car BEVs and electric scooters use two-year intervals.
+  Ordinary LCIA and exports are unchanged. See the
+  [calendar-year guide](docs/temporal_lca.rst).
 - Apply the existing petrol/diesel engine aliases to HEV and PHEV hot-emission
   deterioration, preserving hybrid coordinates and the lifetime-average
   mileage formula. Cold starts, evaporation and electric modes are unchanged.

@@ -41,8 +41,19 @@ from .hydrogen_power import (
     load_hydrogen_power,
     register_hydrogen_power,
 )
-from .inventory_electricity import lifetime_mix, specialize_electricity_supplies
+from .inventory_electricity import (
+    annual_mix,
+    lifetime_mix,
+    specialize_electricity_supplies,
+)
 from .photovoltaic import select_photovoltaic
+from .temporal import (
+    LIFECYCLE_STAGES,
+    LifecycleEventRegistry,
+    TemporalPolicy,
+    build_lifecycle_schedule,
+    resolve_maintenance_interval_years,
+)
 
 IAM_FILES_DIR = DATA_DIR / "IAM"
 # Explicit proxy for catalogued hydrogen suppliers without numerical pressure.
@@ -423,6 +434,7 @@ class Inventory:
         self.fill_in_A_matrix()
         self.remove_non_compliant_vehicles()
         specialize_electricity_supplies(self)
+        self.lifecycle_events = self._build_lifecycle_event_registry()
 
     @property
     def fuel_blend(self):
@@ -432,6 +444,725 @@ class Inventory:
             getattr(self.vm, "_fuel_blend_years", None),
             self.scope["year"],
         )
+
+    def lifecycle_schedule(self, policy: TemporalPolicy | None = None) -> xr.Dataset:
+        """Return the calendar schedule implied by this completed vehicle model.
+
+        Battery timing follows the same distance/18-year limiting lifetime used
+        to calculate the aggregate replacement count. Fuel-cell timing follows
+        its operating-hour lifetime and the modelled cycle's positive-speed
+        average. No impacts are calculated and neither the model nor inventory
+        matrices are modified.
+        """
+        policy = TemporalPolicy() if policy is None else policy
+        if not isinstance(policy, TemporalPolicy):
+            raise TypeError("policy must be a TemporalPolicy.")
+        intervals = {}
+        parameters = set(self.array.parameter.values.tolist())
+        if "battery lifetime replacements" in parameters:
+            count = self.array.sel(parameter="battery lifetime replacements")
+            battery_distance = (
+                self.array.sel(parameter="battery lifetime kilometers")
+                if "battery lifetime kilometers" in parameters
+                else xr.full_like(count, np.nan)
+            )
+            battery_calendar = self.array.sel(parameter="kilometers per year") * 18
+            battery_interval = xr.where(
+                battery_distance > 0,
+                np.minimum(battery_distance, battery_calendar),
+                np.nan,
+            )
+            throughput_parameters = {
+                "electric energy stored",
+                "battery cycle life",
+                "TtW energy",
+            }
+            if throughput_parameters <= parameters:
+                throughput_interval = (
+                    self.array.sel(parameter="electric energy stored")
+                    * self.array.sel(parameter="battery cycle life")
+                    * 3600
+                    / self.array.sel(parameter="TtW energy").where(
+                        self.array.sel(parameter="TtW energy") > 0
+                    )
+                )
+                battery_interval = battery_interval.fillna(throughput_interval)
+            lifetime = self.array.sel(parameter="lifetime kilometers")
+            # Some family policies deliberately impose a minimum replacement
+            # count even when their cycling interval exceeds vehicle life (buses
+            # are the current example). Place those allocational replacements
+            # evenly within service life instead of after final disposal.
+            events = np.ceil(count)
+            imposed = (count > 0) & (
+                ~np.isfinite(battery_interval)
+                | (battery_interval <= 0)
+                | (battery_interval * events >= lifetime)
+            )
+            battery_interval = xr.where(
+                imposed, lifetime / (events + 1), battery_interval
+            )
+            intervals["battery"] = battery_interval.transpose(
+                "value", "combined_dim", "year"
+            )
+
+        if "fuel cell lifetime replacements" in parameters and bool(
+            (self.array.sel(parameter="fuel cell lifetime replacements") > 0).any()
+        ):
+            if self.vm.energy is None:
+                raise ValueError(
+                    "Fuel-cell replacement timing requires completed driving-cycle energy data."
+                )
+            speed = self.vm.energy.sel(parameter="velocity")
+            if self.vm.vehicle_type == "truck":
+                # Truck replacement counts use total cycle duration, including
+                # stops, so recover the same distance-per-operating-hour basis.
+                average_speed = speed.fillna(0).mean("second") * 3.6
+            else:
+                average_speed = speed.where(speed > 0).mean("second") * 3.6
+            lifetime_hours = self.vm["fuel cell lifetime hours"]
+            interval = average_speed.transpose(*lifetime_hours.dims) * lifetime_hours
+            interval = (
+                interval.stack(combined_dim=("size", "powertrain"))
+                .reset_index("combined_dim", drop=True)
+                .assign_coords(combined_dim=self.array.combined_dim.values)
+                .transpose("value", "combined_dim", "year")
+            )
+            count = self.array.sel(parameter="fuel cell lifetime replacements")
+            lifetime = self.array.sel(parameter="lifetime kilometers")
+            events = np.ceil(count)
+            imposed = (count > 0) & (
+                ~np.isfinite(interval)
+                | (interval <= 0)
+                | (interval * events >= lifetime)
+            )
+            interval = xr.where(imposed, lifetime / (events + 1), interval)
+            intervals["fuel cell"] = interval
+        service_year_intervals = {}
+        vehicle_family = getattr(self.vm, "vehicle_type", None)
+        if vehicle_family is not None and "maintenance" not in policy.service_intervals:
+            maintenance_interval = resolve_maintenance_interval_years(
+                self.array, vehicle_family, policy
+            )
+            active = self.array.sel(parameter="TtW energy", drop=True) > 0
+            if bool(np.isfinite(maintenance_interval.where(active)).any()):
+                service_year_intervals["maintenance"] = maintenance_interval
+        schedule = build_lifecycle_schedule(
+            self.array,
+            policy=policy,
+            service_year_intervals=service_year_intervals,
+            replacement_intervals=intervals,
+        )
+        schedule.attrs["maintenance_frequency"] = (
+            "family/powertrain default expressed in years and converted with "
+            "each vehicle cell's kilometers per year"
+            if service_year_intervals
+            else "explicit kilometre interval or no family default"
+        )
+        schedule.attrs["battery_replacement_timing"] = (
+            "distance/calendar or throughput interval; family-imposed counts "
+            "that exceed service life are allocated evenly within service life"
+        )
+        return schedule
+
+    def _build_lifecycle_event_registry(self) -> LifecycleEventRegistry:
+        """Classify every direct vehicle burden and prove aggregate conservation.
+
+        Structural production exchanges and the vehicle-to-transport link are
+        deliberately excluded: they carry reference products, not lifecycle
+        burdens. Initial and replacement battery/fuel-cell production are split
+        semantically while retaining their exact aggregate matrix amount.
+        """
+        registry = LifecycleEventRegistry(self.array)
+        expected = {}
+        owners = getattr(self, "impact_source_owners", {})
+        template = xr.zeros_like(
+            self.array.isel(parameter=0, drop=True).transpose(
+                "value", "combined_dim", "year"
+            ),
+            dtype=float,
+        )
+
+        def cell_amount(values, label):
+            return (
+                xr.DataArray(
+                    values,
+                    dims=("value", "year"),
+                    coords={"value": self.array.value, "year": self.array.year},
+                )
+                .expand_dims(combined_dim=[label])
+                .transpose("value", "combined_dim", "year")
+            )
+
+        def remember(key, amount):
+            if key not in expected:
+                expected[key] = xr.zeros_like(template)
+            expected[key] = expected[key] + amount.reindex_like(template, fill_value=0)
+
+        def register(
+            *,
+            row,
+            column,
+            label,
+            amount,
+            stage,
+            component,
+            source_group,
+            basis,
+            timing,
+        ):
+            supplier, consumer = self.rev_inputs[row], self.rev_inputs[column]
+            registry.register(
+                supplier=supplier,
+                consumer=consumer,
+                amount=amount,
+                stage=stage,
+                component=component,
+                source_group=source_group,
+                basis=basis,
+                timing=timing,
+            )
+
+        for size in self.scope["size"]:
+            for powertrain in self.scope["powertrain"]:
+                label = f"{size} - {powertrain}"
+                names = {
+                    "per vehicle": f"{self.vm.vehicle_type}, {powertrain}, {size}",
+                    "per kilometre": (
+                        f"transport, {self.vm.vehicle_type}, {powertrain}, {size}"
+                    ),
+                }
+                vehicle_columns = [
+                    index
+                    for index, key in self.rev_inputs.items()
+                    if key[0] == names["per vehicle"]
+                ]
+                transport_columns = [
+                    index
+                    for index, key in self.rev_inputs.items()
+                    if key[0] == names["per kilometre"]
+                ]
+                if len(vehicle_columns) != 1 or len(transport_columns) != 1:
+                    raise ValueError(
+                        f"Expected one vehicle and transport activity for {label!r}."
+                    )
+                vehicle_column = vehicle_columns[0]
+                for basis, column in (
+                    ("per vehicle", vehicle_column),
+                    ("per kilometre", transport_columns[0]),
+                ):
+                    nonzero = np.flatnonzero(
+                        np.any(self.A[:, :, column, :] != 0, axis=(0, 2))
+                    )
+                    for row in nonzero:
+                        if row == column or (
+                            basis == "per kilometre" and row == vehicle_column
+                        ):
+                            continue
+                        amount = cell_amount(self.A[:, row, column, :], label)
+                        remember(
+                            (self.rev_inputs[row], self.rev_inputs[column], basis),
+                            amount,
+                        )
+                        supplier_name = self.rev_inputs[row][0]
+                        source_group = owners.get(row)
+                        if source_group is None:
+                            if supplier_name.lower() == "oxygen":
+                                source_group = "zero-burden input"
+                            else:
+                                raise ValueError(
+                                    f"Direct lifecycle exchange {self.rev_inputs[row]!r} "
+                                    f"for {self.rev_inputs[column]!r} has no source group."
+                                )
+                        if source_group == "maintenance":
+                            register(
+                                row=row,
+                                column=column,
+                                label=label,
+                                amount=amount,
+                                stage="maintenance",
+                                component=source_group,
+                                source_group=source_group,
+                                basis=basis,
+                                timing="service interval",
+                            )
+                            continue
+                        if basis == "per kilometre":
+                            register(
+                                row=row,
+                                column=column,
+                                label=label,
+                                amount=amount,
+                                stage="use",
+                                component=source_group,
+                                source_group=source_group,
+                                basis=basis,
+                                timing="annual distance",
+                            )
+                            continue
+
+                        if source_group == "EoL":
+                            component = (
+                                "battery"
+                                if "used Li-ion battery" in supplier_name
+                                else source_group
+                            )
+                            register(
+                                row=row,
+                                column=column,
+                                label=label,
+                                amount=amount,
+                                stage="end of life",
+                                component=component,
+                                source_group=source_group,
+                                basis=basis,
+                                timing=(
+                                    "battery replacement and final disposal schedule"
+                                    if component == "battery"
+                                    else "final vehicle end of life"
+                                ),
+                            )
+                            continue
+
+                        replacement_parameter = None
+                        component = source_group
+                        if supplier_name.startswith("market for battery,"):
+                            replacement_parameter = "battery lifetime replacements"
+                            component = "battery"
+                        elif supplier_name.startswith(
+                            (
+                                "fuel cell stack production",
+                                "fuel cell Balance of Plant production",
+                            )
+                        ):
+                            replacement_parameter = "fuel cell lifetime replacements"
+                            component = "fuel cell"
+                        if replacement_parameter is None:
+                            register(
+                                row=row,
+                                column=column,
+                                label=label,
+                                amount=amount,
+                                stage="manufacturing",
+                                component=component,
+                                source_group=source_group,
+                                basis=basis,
+                                timing=f"{component} manufacturing profile",
+                            )
+                            continue
+
+                        count = self.array.sel(
+                            parameter=replacement_parameter,
+                            combined_dim=[label],
+                            drop=True,
+                        ).transpose("value", "combined_dim", "year")
+                        initial = amount / (1 + count)
+                        replacement = amount - initial
+                        register(
+                            row=row,
+                            column=column,
+                            label=label,
+                            amount=initial,
+                            stage="manufacturing",
+                            component=component,
+                            source_group=source_group,
+                            basis=basis,
+                            timing=f"{component} manufacturing profile",
+                        )
+                        if bool((replacement != 0).any()):
+                            register(
+                                row=row,
+                                column=column,
+                                label=label,
+                                amount=replacement,
+                                stage="replacement",
+                                component=component,
+                                source_group=source_group,
+                                basis=basis,
+                                timing=f"{component} replacement schedule",
+                            )
+        registry.assert_conserves(expected)
+        return registry
+
+    def _background_for_calendar_year(self, year, horizon_policy):
+        """Select/interpolate characterized supplier factors for an event year."""
+        if self.scenario == "static":
+            return self.B.isel(year=0).values
+        first, last = int(self.B.year.min()), int(self.B.year.max())
+        if horizon_policy == "error" and not first <= year <= last:
+            raise ValueError(
+                f"Calendar year {year} exceeds background coverage {first}--{last}."
+            )
+        selected = min(max(int(year), first), last)
+        return self.B.interp(year=selected).values
+
+    def _set_annual_electricity(self, matrix, shares):
+        """Replace lifetime-average generator shares in one private A matrix."""
+        market_columns = [
+            index
+            for index, key in self.rev_inputs.items()
+            if key[0].startswith("electricity supply for fuel preparation")
+        ]
+        originals = [
+            self.inputs[self.elec_map[t]] for t in self.electricity_technologies
+        ]
+        original_set = set(originals)
+        all_generator_rows = [
+            index
+            for index in range(matrix.shape[0])
+            if index in original_set
+            or getattr(self, "electricity_supply_originals", {}).get(index)
+            in original_set
+        ]
+        for column in market_columns:
+            market_name = self.rev_inputs[column][0]
+            suffix = market_name[len("electricity supply for fuel preparation") :]
+            matrix[all_generator_rows, column] = 0
+            for technology, share, original in zip(
+                self.electricity_technologies, shares, originals
+            ):
+                key = self.rev_inputs[original]
+                desired = (key[0] + suffix, *key[1:]) if suffix else key
+                row = self.inputs.get(desired, original)
+                matrix[row, column] = -float(share) * self.electricity_losses
+        return matrix
+
+    def _event_calendar_amount(self, event, schedule, policy):
+        """Distribute one aggregate signed event amount over calendar years."""
+        amount = event.amount
+        if event.stage == "maintenance":
+            candidates = (event.component, event.source_group)
+            component = next(
+                (
+                    name
+                    for name in candidates
+                    if name in schedule.service_component.values
+                ),
+                None,
+            )
+            if component is not None:
+                service = schedule.service_event.sel(service_component=component)
+                if event.basis == "per kilometre":
+                    interval = schedule.service_interval_km.sel(
+                        service_component=component
+                    )
+                    return amount * interval * service
+                total = service.sum("calendar_year")
+                return xr.where(total > 0, amount / total, 0) * service
+        if event.basis == "per kilometre":
+            return amount * schedule.annual_distance
+        if event.stage == "manufacturing":
+            candidates = (event.component, event.source_group, "vehicle")
+            component = next(
+                (name for name in candidates if name in schedule.component.values),
+                None,
+            )
+            if component is None:
+                raise ValueError(
+                    f"No manufacturing profile applies to component {event.component!r}."
+                )
+            return amount * schedule.manufacturing_share.sel(component=component)
+        if event.stage == "replacement":
+            variable = f"{event.component}_replacement"
+            if variable not in schedule:
+                raise ValueError(
+                    f"No replacement schedule is available for {event.component!r}."
+                )
+            count = self.array.sel(
+                parameter=f"{event.component} lifetime replacements", drop=True
+            ).transpose("value", "combined_dim", "year")
+            return xr.where(count > 0, amount / count, 0) * schedule[variable]
+        if event.stage == "end of life" and event.component == "battery":
+            count = self.array.sel(
+                parameter="battery lifetime replacements", drop=True
+            ).transpose("value", "combined_dim", "year")
+            disposal = schedule.end_of_life
+            if "battery_replacement" in schedule:
+                disposal = disposal + schedule.battery_replacement
+            return amount / (1 + count) * disposal
+        if event.stage == "end of life":
+            return amount * schedule.end_of_life
+        raise ValueError(
+            f"Unsupported lifecycle timing for {event.stage!r}/{event.component!r}."
+        )
+
+    def temporal_coverage(self, policy: TemporalPolicy | None = None) -> dict:
+        """Return a serializable audit summary of temporal model coverage."""
+        policy = TemporalPolicy() if policy is None else policy
+        if not isinstance(policy, TemporalPolicy):
+            raise TypeError("policy must be a TemporalPolicy.")
+        schedule = self.lifecycle_schedule(policy)
+        events = self.lifecycle_events.events
+        stage_counts = {
+            stage: sum(event.stage == stage for event in events)
+            for stage in LIFECYCLE_STAGES
+        }
+        resolved_maintenance = None
+        if "maintenance" in schedule.service_component.values:
+            maintenance = schedule.service_interval_years.sel(
+                service_component="maintenance"
+            )
+            if bool(np.isfinite(maintenance).any()):
+                resolved_maintenance = {
+                    str(label): sorted(
+                        {
+                            float(value)
+                            for value in maintenance.sel(combined_dim=label).values.flat
+                            if np.isfinite(value)
+                        }
+                    )
+                    for label in maintenance.combined_dim.values
+                }
+        return {
+            "vehicle_family": self.vm.vehicle_type,
+            "cohort_years": [int(year) for year in self.scope["year"]],
+            "calendar_years": [
+                int(schedule.calendar_year.min()),
+                int(schedule.calendar_year.max()),
+            ],
+            "event_count": len(events),
+            "stage_event_counts": stage_counts,
+            "source_groups": sorted({event.source_group for event in events}),
+            "components": sorted({event.component for event in events}),
+            "background_scenario": self.scenario,
+            "background_years": [int(year) for year in self.B.year.values],
+            "electricity_years": [
+                int(year) for year in self.electricity_generation.year.values
+            ],
+            "background_horizon": policy.background_horizon,
+            "electricity_horizon": self.background_configuration.get(
+                "temporal electricity horizon", "hold"
+            ),
+            "manufacturing_profiles": {
+                component: dict(profile)
+                for component, profile in policy.manufacturing.items()
+            },
+            "service_intervals_km": dict(policy.service_intervals),
+            "maintenance_interval_years": (
+                dict(policy.maintenance_interval_years)
+                if isinstance(policy.maintenance_interval_years, dict)
+                else policy.maintenance_interval_years
+            ),
+            "resolved_maintenance_interval_years": resolved_maintenance,
+            "direct_exchange_coverage": (
+                "all non-structural direct vehicle and transport exchanges"
+            ),
+            "embedded_end_of_life": (
+                "background-supplier end-of-life remains with its supplier event"
+            ),
+        }
+
+    def calculate_temporal_impacts(
+        self,
+        policy: TemporalPolicy | None = None,
+        *,
+        normalization="vehicle",
+    ) -> xr.DataArray:
+        """Calculate impacts in the calendar year of each lifecycle event.
+
+        This optional calculation leaves the aggregate inventory, ordinary LCIA
+        results and exports untouched. ``normalization="vehicle"`` reports the
+        absolute lifecycle events of one vehicle; ``"functional_unit"`` divides
+        every annual contribution by total lifetime vkm, pkm or tkm.
+        """
+        policy = TemporalPolicy() if policy is None else policy
+        if not isinstance(policy, TemporalPolicy):
+            raise TypeError("policy must be a TemporalPolicy.")
+        if normalization not in ("vehicle", "functional_unit"):
+            raise ValueError("normalization must be 'vehicle' or 'functional_unit'.")
+        schedule = self.lifecycle_schedule(policy)
+        temporal_custom = self.background_configuration.get(
+            "temporal custom electricity mix"
+        )
+        if (
+            self.background_configuration.get("custom electricity mix") is not None
+            and temporal_custom is None
+        ):
+            raise ValueError(
+                "Temporal impacts need an explicit 'temporal custom electricity mix' "
+                "when the aggregate inventory uses a custom lifetime mix."
+            )
+        electricity_horizon = self.background_configuration.get(
+            "temporal electricity horizon", "hold"
+        )
+        calendar_electricity = annual_mix(
+            self.electricity_generation,
+            schedule.calendar_year.values,
+            self.electricity_technologies,
+            temporal_custom,
+            horizon_policy=electricity_horizon,
+        )
+        events = self.lifecycle_events.events
+        scheduled = [
+            self._event_calendar_amount(event, schedule, policy).transpose(
+                "value", "combined_dim", "year", "calendar_year"
+            )
+            for event in events
+        ]
+        groups = list(self.list_cat)
+        groups.extend(
+            group
+            for group in dict.fromkeys(event.source_group for event in events)
+            if group not in groups
+        )
+        stages = list(LIFECYCLE_STAGES)
+        result = xr.DataArray(
+            np.zeros(
+                (
+                    len(self.impact_categories),
+                    len(self.scope["size"]),
+                    len(self.scope["powertrain"]),
+                    len(self.scope["year"]),
+                    len(schedule.calendar_year),
+                    len(stages),
+                    len(groups),
+                    self.iterations,
+                )
+            ),
+            dims=(
+                "impact_category",
+                "size",
+                "powertrain",
+                "year",
+                "calendar_year",
+                "lifecycle_stage",
+                "impact",
+                "value",
+            ),
+            coords={
+                "impact_category": list(self.impact_categories),
+                "size": self.scope["size"],
+                "powertrain": self.scope["powertrain"],
+                "year": self.scope["year"],
+                "calendar_year": schedule.calendar_year,
+                "lifecycle_stage": stages,
+                "impact": groups,
+                "value": self.array.value,
+            },
+        )
+        needed = sorted({self.inputs[event.supplier] for event in events})
+        biosphere = [
+            row for row in needed if isinstance(self.rev_inputs[row][1], tuple)
+        ]
+        technosphere = [row for row in needed if row not in biosphere]
+        event_rows = [self.inputs[event.supplier] for event in events]
+        calendar_years = schedule.calendar_year.values.tolist()
+        for sample in range(self.iterations):
+            for cohort_index, cohort_year in enumerate(self.scope["year"]):
+                for calendar_index, calendar_year in enumerate(calendar_years):
+                    active_events = [
+                        index
+                        for index, amount in enumerate(scheduled)
+                        if np.any(
+                            amount.values[sample, :, cohort_index, calendar_index] != 0
+                        )
+                    ]
+                    if not active_events:
+                        continue
+                    B = self._background_for_calendar_year(
+                        calendar_year, policy.background_horizon
+                    )
+                    matrix = self._set_annual_electricity(
+                        self.A[sample, :, :, cohort_index].copy(),
+                        calendar_electricity.isel(calendar_year=calendar_index).values,
+                    )
+                    factors = {}
+                    for row in biosphere:
+                        factors[row] = B[:, row]
+                    if technosphere:
+                        demands = np.zeros((matrix.shape[0], len(technosphere)))
+                        demands[technosphere, np.arange(len(technosphere))] = 1
+                        solver = sparse.linalg.splu(sparse.csc_matrix(matrix))
+                        solved = B @ solver.solve(demands)
+                        factors.update(
+                            {row: solved[:, i] for i, row in enumerate(technosphere)}
+                        )
+                    for event_index in active_events:
+                        event = events[event_index]
+                        row = event_rows[event_index]
+                        stage_index = stages.index(event.stage)
+                        group_index = groups.index(event.source_group)
+                        quantities = -scheduled[event_index].values[
+                            sample, :, cohort_index, calendar_index
+                        ]
+                        for combined_index, quantity in enumerate(quantities):
+                            if quantity == 0:
+                                continue
+                            size_index = combined_index // len(self.scope["powertrain"])
+                            powertrain_index = combined_index % len(
+                                self.scope["powertrain"]
+                            )
+                            result.values[
+                                :,
+                                size_index,
+                                powertrain_index,
+                                cohort_index,
+                                calendar_index,
+                                stage_index,
+                                group_index,
+                                sample,
+                            ] += (
+                                factors[row] * quantity
+                            )
+
+        if normalization == "functional_unit":
+            lifetime = self.array.sel(
+                parameter="lifetime kilometers", drop=True
+            ).transpose("value", "combined_dim", "year")
+            if self.func_unit == "vkm":
+                load = xr.ones_like(lifetime)
+            else:
+                parameter = (
+                    "average passengers" if self.func_unit == "pkm" else "cargo mass"
+                )
+                load = self.array.sel(parameter=parameter, drop=True).transpose(
+                    "value", "combined_dim", "year"
+                )
+                if self.func_unit == "tkm":
+                    load = load / 1000
+            denominator = lifetime * load
+            active = (
+                self.array.sel(parameter="TtW energy", drop=True).transpose(
+                    "value", "combined_dim", "year"
+                )
+                > 0
+            )
+            invalid = active & (~np.isfinite(denominator) | (denominator <= 0))
+            if bool(invalid.any()):
+                raise ValueError(
+                    f"Temporal {self.func_unit} normalization requires positive lifetime service."
+                )
+            denominator = denominator.where(active, 1)
+            denominator = xr.DataArray(
+                denominator.values.reshape(
+                    self.iterations,
+                    len(self.scope["size"]),
+                    len(self.scope["powertrain"]),
+                    len(self.scope["year"]),
+                ),
+                dims=("value", "size", "powertrain", "year"),
+                coords={
+                    "value": self.array.value,
+                    "size": self.scope["size"],
+                    "powertrain": self.scope["powertrain"],
+                    "year": self.scope["year"],
+                },
+            )
+            result = result / denominator
+        result.attrs.update(
+            normalization=normalization,
+            functional_unit=self.func_unit,
+            background_scenario=self.scenario,
+            registered_event_count=len(events),
+            year_meaning="vehicle cohort or manufacture year",
+            calendar_year_meaning="year in which a lifecycle event occurs",
+            background_horizon=policy.background_horizon,
+            electricity_horizon=electricity_horizon,
+            temporal_scope=(
+                "explicit foreground events; embedded glider/engine/background "
+                "end-of-life remains characterized with its supplier event"
+            ),
+        )
+        return result
 
     def carbon_balance(self):
         """Audit engine-fuel/exhaust carbon bounds without altering inventories."""
@@ -548,6 +1279,11 @@ class Inventory:
                         f"{owners[index]!r} and {category!r}. Assign it to one group."
                     )
                 owners[index] = category
+
+        # Preserve the unpadded semantic partition for lifecycle event
+        # registration. ``split_indices`` below adds a zero-burden oxygen row
+        # only to obtain a rectangular numerical array.
+        self.impact_source_owners = owners.copy()
 
         # idx for an input that has no burden
         # oxygen in this case
@@ -937,6 +1673,7 @@ class Inventory:
                 self.vm.country,
                 self.background_configuration.get("electricity fallback country"),
             )
+        self.electricity_generation = generation.copy(deep=True)
         self.electricity_mix = lifetime_mix(
             self.array,
             generation,
