@@ -23,21 +23,66 @@ then request either its schedule or its characterized temporal result::
    schedule = inventory.lifecycle_schedule()
    impacts = inventory.calculate_temporal_impacts()
 
-The ``year`` coordinate remains the vehicle cohort or manufacturing year.
-``calendar_year`` is the year in which the event occurs.  With the default
-policy, operation begins in the cohort year, manufacturing occurs in that year,
-and final vehicle end of life occurs one year after the final operating year.
+Illustrated comparison
+----------------------
+
+The three-page brief below compares static and calendar-year climate impacts
+for ICEV, BEV and FCEV cases across passenger cars, trucks and buses, plus ICEV
+and BEV two-wheelers:
+
+* :download:`Illustrated temporal-versus-static LCA brief (PDF)
+  <_static/temporal_lca_illustrated.pdf>`
+* :download:`Auditable case totals (CSV)
+  <_static/temporal_lca_illustrated.csv>`
+* :download:`Annual stage results and provenance (JSON)
+  <_static/temporal_lca_illustrated.json>`
+
+The ``year`` coordinate remains the vehicle cohort year and denotes its first
+operating year. ``calendar_year`` is the year in which an event occurs. With
+the default policy, glider production and final assembly occur in year -1.
+Separately exposed powertrain, battery, fuel-cell, energy-storage and charger
+production occurs in year -2. Operation begins in year 0, and final vehicle end
+of life occurs one year after the final operating year.
 
 For example, a 2020 vehicle with a 200,000 km lifetime and 12,000 km/year has
 12,000 km assigned to every year from 2020 through 2035, 8,000 km in 2036 and
 one final end-of-life event in 2037.  Annual distance always sums exactly to the
-lifetime distance; the fractional final year is not discarded.
+lifetime distance; the fractional final year is not discarded. Its default
+powertrain and energy-system production profiles occur in 2018, while the
+glider and final assembly occur in 2019 and operation begins in 2020.
 
 Manufacturing profiles
 ----------------------
 
 ``TemporalPolicy`` accepts relative-year manufacturing weights.  Each
-component profile must be nonnegative and sum to one::
+component profile must be nonnegative and sum to one. The defaults are:
+
+.. list-table:: Default annual manufacturing order
+   :header-rows: 1
+   :widths: 38 22 40
+
+   * - Component
+     - Relative year
+     - Interpretation
+   * - Vehicle and glider fallback
+     - -1
+     - Final assembly and glider suppliers that can embed assembly
+   * - Powertrain
+     - -2
+     - Separately exposed component production before final assembly
+   * - Battery, fuel cell and other energy storage
+     - -2
+     - Energy-system production before final assembly
+   * - Charger
+     - -2
+     - On-board or allocated external equipment before vehicle entry into use
+   * - Unmatched production
+     - -1
+     - Falls back to the final-assembly year
+
+At annual resolution, these offsets express ordering rather than exact factory
+lead times. A custom ``manufacturing`` mapping replaces the defaults, allowing
+a study to express better evidence or uncertainty::
 
    policy = TemporalPolicy(
        manufacturing={

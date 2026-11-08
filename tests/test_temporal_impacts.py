@@ -107,7 +107,7 @@ def test_car_temporal_output_retains_cohort_and_calendar_years():
     result = inventory.calculate_temporal_impacts()
 
     assert result.year.values.tolist() == [2025]
-    assert result.calendar_year.min().item() == 2025
+    assert result.calendar_year.min().item() == 2023
     assert result.calendar_year.max().item() == 2042
     assert result.attrs["year_meaning"].startswith("vehicle cohort")
     assert result.attrs["normalization"] == "vehicle"
@@ -121,7 +121,7 @@ def test_car_temporal_output_retains_cohort_and_calendar_years():
     coverage = inventory.temporal_coverage()
     assert coverage["vehicle_family"] == "car"
     assert coverage["cohort_years"] == [2025]
-    assert coverage["calendar_years"] == [2025, 2042]
+    assert coverage["calendar_years"] == [2023, 2042]
     assert sum(coverage["stage_event_counts"].values()) == coverage["event_count"]
     assert coverage["direct_exchange_coverage"].startswith("all non-structural")
     assert coverage["resolved_maintenance_interval_years"] == {"Medium - BEV": [2.0]}

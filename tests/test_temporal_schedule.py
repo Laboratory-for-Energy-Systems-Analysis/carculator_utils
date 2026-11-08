@@ -55,6 +55,33 @@ def test_exact_distance_final_year_and_eol_offset():
     assert schedule.end_of_life.sum().item() == 1
 
 
+def test_default_component_production_precedes_final_vehicle_assembly():
+    schedule = build_lifecycle_schedule(vehicle_array())
+
+    assert (
+        schedule.manufacturing_share.sel(
+            component="vehicle", year=2020, calendar_year=2019
+        ).item()
+        == 1
+    )
+    assert (
+        schedule.manufacturing_share.sel(
+            component="glider", year=2020, calendar_year=2019
+        ).item()
+        == 1
+    )
+    for component in (
+        "powertrain",
+        "battery",
+        "fuel cell",
+        "energy storage",
+        "charger",
+    ):
+        profile = schedule.manufacturing_share.sel(component=component, year=2020)
+        assert profile.sel(calendar_year=2018).item() == 1
+        assert profile.sum().item() == 1
+
+
 def test_manufacturing_profiles_are_component_specific_and_do_not_mutate_input():
     profile = {
         "glider": {-2: 0.25, -1: 0.75},
@@ -559,9 +586,9 @@ def test_temporal_impacts_use_event_year_factors_and_preserve_inventory():
     before = inventory.A.copy()
     result = inventory.calculate_temporal_impacts()
 
-    # Ten kg of manufacturing in 2020 uses a factor of one.
+    # The glider supplier can embed final assembly and occurs before first use.
     assert result.sel(
-        calendar_year=2020,
+        calendar_year=2019,
         lifecycle_stage="manufacturing",
         impact="glider",
     ).item() == pytest.approx(10)

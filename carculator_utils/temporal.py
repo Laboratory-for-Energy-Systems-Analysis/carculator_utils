@@ -24,8 +24,22 @@ LIFECYCLE_STAGES = (
 QUANTITY_BASES = ("per vehicle", "per kilometre")
 
 
+DEFAULT_COMPONENT_MANUFACTURING_PROFILES = {
+    "vehicle": {-1: 1.0},
+    "glider": {-1: 1.0},
+    "powertrain": {-2: 1.0},
+    "battery": {-2: 1.0},
+    "fuel cell": {-2: 1.0},
+    "energy storage": {-2: 1.0},
+    "charger": {-2: 1.0},
+}
+
+
 def _default_manufacturing() -> dict[str, dict[int, float]]:
-    return {"vehicle": {0: 1.0}}
+    return {
+        component: dict(profile)
+        for component, profile in DEFAULT_COMPONENT_MANUFACTURING_PROFILES.items()
+    }
 
 
 def _default_service_intervals() -> dict[str, float]:
@@ -46,12 +60,15 @@ class TemporalPolicy:
 
     ``manufacturing`` maps semantic component names to relative-year weights.
     A component may be spread over several years, but its weights must sum to
-    one.  The neutral default places the complete vehicle in its cohort year;
-    carculator does not assert an earlier manufacturing profile without an
-    explicit user choice. ``maintenance_interval_years=None`` selects the
-    inventory family's defaults. A scalar applies to every cell; a mapping is
-    resolved by full vehicle label, powertrain, family and ``"default"``.
-    Explicit kilometre thresholds in ``service_intervals`` take precedence.
+    one. Year zero is the cohort's first operating year. The default assigns
+    final vehicle assembly, glider suppliers and unmatched production to year
+    -1, while separately exposed powertrain, battery, fuel-cell, energy-storage
+    and charger production use year -2. This is an annual ordering convention,
+    not a claim that every component has a two-year factory lead time.
+    ``maintenance_interval_years=None`` selects the inventory family's
+    defaults. A scalar applies to every cell; a mapping is resolved by full
+    vehicle label, powertrain, family and ``"default"``. Explicit kilometre
+    thresholds in ``service_intervals`` take precedence.
     """
 
     manufacturing: Mapping[str, Mapping[int, float]] = field(
@@ -407,7 +424,7 @@ class LifecycleEventRegistry:
             coords=metadata,
             attrs={
                 "amount_sign": "inventory matrix sign convention",
-                "year_meaning": "vehicle cohort or manufacture year",
+                "year_meaning": "vehicle cohort or first-use year",
                 "coverage": "direct foreground exchanges registered by vehicle inventories",
             },
         )
@@ -707,7 +724,7 @@ def build_lifecycle_schedule(
         },
         attrs={
             "calendar_year_meaning": "year in which a lifecycle event occurs",
-            "year_meaning": "vehicle cohort or manufacture year",
+            "year_meaning": "vehicle cohort or first-use year",
             "fractional_final_year": "exact remaining lifetime distance",
             "background_horizon": policy.background_horizon,
             "operation_start_offset": policy.operation_start_offset,

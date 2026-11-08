@@ -11,6 +11,10 @@ Notable user-facing changes to `carculator_utils`.
   and an auditable conserving event ledger. Maintenance defaults to annual
   family service frequencies converted with each vehicle's assumed annual
   mileage; passenger-car BEVs and electric scooters use two-year intervals.
+  Year zero now denotes the cohort's first operating year. Vehicle assembly,
+  glider suppliers and unmatched production default to year -1; separately
+  exposed powertrain, battery, fuel-cell, energy-storage and charger production
+  default to year -2.
   Ordinary LCIA and exports are unchanged. See the
   [calendar-year guide](docs/temporal_lca.rst).
 - Apply the existing petrol/diesel engine aliases to HEV and PHEV hot-emission
