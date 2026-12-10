@@ -5,6 +5,7 @@ inventory.py contains InventoryCalculation which provides all methods to solve i
 import ast
 import csv
 import itertools
+import json
 import re
 import warnings
 from collections import defaultdict
@@ -23,6 +24,12 @@ from scipy import sparse
 
 from . import DATA_DIR
 from .background_systems import BackgroundSystemModel
+from .battery_supply import (
+    battery_export_exchanges,
+    set_battery_year,
+    specialize_battery_supplies,
+    zero_characterized_battery_indicators,
+)
 from .carbon_balance import inventory_carbon_balance, reconcile_exhaust_carbon
 from .electricity import (
     DEFAULT_SCENARIO,
@@ -434,6 +441,7 @@ class Inventory:
         self.fill_in_A_matrix()
         self.remove_non_compliant_vehicles()
         specialize_electricity_supplies(self)
+        specialize_battery_supplies(self)
         self.lifecycle_events = self._build_lifecycle_event_registry()
 
     @property
@@ -932,6 +940,9 @@ class Inventory:
             "electricity_horizon": self.background_configuration.get(
                 "temporal electricity horizon", "hold"
             ),
+            "battery_electricity": dict(
+                getattr(self, "battery_electricity_provenance", {})
+            ),
             "manufacturing_profiles": {
                 component: dict(profile)
                 for component, profile in policy.manufacturing.items()
@@ -991,6 +1002,31 @@ class Inventory:
             temporal_custom,
             horizon_policy=electricity_horizon,
         )
+        calendar_battery_electricity = None
+        battery_horizon = self.background_configuration.get(
+            "temporal battery electricity horizon", "hold"
+        )
+        if getattr(self, "battery_supply_rows", {}):
+            if (
+                self.background_configuration.get("custom battery electricity mix")
+                is not None
+                and self.background_configuration.get(
+                    "temporal custom battery electricity mix"
+                )
+                is None
+            ):
+                raise ValueError(
+                    "Temporal impacts need an explicit 'temporal custom battery electricity mix' when battery manufacturing uses a custom mix."
+                )
+            calendar_battery_electricity = annual_mix(
+                self.battery_electricity_generation,
+                schedule.calendar_year.values,
+                self.battery_electricity_technologies,
+                self.background_configuration.get(
+                    "temporal custom battery electricity mix"
+                ),
+                horizon_policy=battery_horizon,
+            )
         events = self.lifecycle_events.events
         scheduled = [
             self._event_calendar_amount(event, schedule, policy).transpose(
@@ -1065,6 +1101,17 @@ class Inventory:
                         self.A[sample, :, :, cohort_index].copy(),
                         calendar_electricity.isel(calendar_year=calendar_index).values,
                     )
+                    if calendar_battery_electricity is not None:
+                        set_battery_year(
+                            self,
+                            matrix,
+                            calendar_year,
+                            background_horizon=policy.background_horizon,
+                            electricity_horizon=battery_horizon,
+                            custom_mix=calendar_battery_electricity.isel(
+                                calendar_year=[calendar_index]
+                            ),
+                        )
                     factors = {}
                     for row in biosphere:
                         factors[row] = B[:, row]
@@ -2263,8 +2310,7 @@ class Inventory:
         battery_origin = self.vm.energy_storage.get("origin", "CN")
 
         print(
-            "Power and energy batteries produced "
-            f"in {battery_origin} using {battery_tech} chemistry/ies",
+            f"Battery supply electricity: {battery_origin}; chemistry/ies: {battery_tech}.",
             end="\n",
         )
 
@@ -2300,7 +2346,7 @@ class Inventory:
             column = self.inputs[
                 (f"{vehicle}, {pwt}, {size}", self.vm.country, "unit", vehicle)
             ]
-            (row,) = self.find_input_indices((battery_acts[val],))
+            (row,) = self.get_vehicle_supply_indices(battery_acts[val], [column])
             cell = self.array.sel(combined_dim=f"{size} - {pwt}", year=year)
             quantity = cell.sel(parameter="energy battery mass") * (
                 1 + cell.sel(parameter="battery lifetime replacements")
@@ -2376,9 +2422,17 @@ class Inventory:
 
     def get_vehicle_supply_indices(self, name, columns):
         """Resolve the original or vehicle-specific supplier for each column."""
-        (original,) = self.find_input_indices((name,), excludes=(" [for ",))
+        (original,) = self.find_input_indices(
+            (name,), excludes=(" [for ", " [battery electricity: ")
+        )
         mappings = getattr(self, "electricity_supply_indices", {})
-        return [mappings.get(column, {}).get(original, original) for column in columns]
+        batteries = getattr(self, "battery_supply_indices", {})
+        return [
+            batteries.get(column, {}).get(
+                original, mappings.get(column, {}).get(original, original)
+            )
+            for column in columns
+        ]
 
     def add_electricity_to_electric_vehicles(self) -> None:
         electric_powertrains = [
@@ -2890,11 +2944,24 @@ class Inventory:
             db_name=f"{filename}_{self.vm.vehicle_type}_{datetime.now().strftime('%Y%m%d')}",
         )
         lci.carbon_balance_provenance = getattr(self, "carbon_balance_provenance", None)
+        lci.battery_residual_exchanges = {
+            year: battery_export_exchanges(self, year) for year in self.scope["year"]
+        }
+        lci.battery_inventory_indicators = (
+            zero_characterized_battery_indicators()
+            if getattr(self, "battery_supply_rows", {}) and software == "simapro"
+            else frozenset()
+        )
 
         provenance = getattr(self, "electricity_provenance", {})
-        if getattr(self, "hydrogen_power_activities", []):
+        if getattr(self, "hydrogen_power_activities", []) or getattr(
+            self, "battery_hydrogen_activities", []
+        ):
             recipe = load_hydrogen_power()
-            for key in self.hydrogen_power_activities:
+            for key in [
+                *self.hydrogen_power_activities,
+                *getattr(self, "battery_hydrogen_activities", []),
+            ]:
                 lci.references[key[0]] = {
                     "source": recipe["source"],
                     "comment": recipe["comment"]
@@ -2920,6 +2987,18 @@ class Inventory:
                 lci.references[export.rev_inputs[scoped][0]] = lci.references[
                     source_name
                 ]
+
+        battery_provenance = getattr(self, "battery_electricity_provenance", {})
+        for row in getattr(self, "battery_supply_rows", {}):
+            lci.references[export.rev_inputs[row][0]] = {
+                "source": "ecoinvent 3.12 cutoff and premise 2.5.4; electricity-separated battery inventory",
+                "comment": json.dumps(battery_provenance, sort_keys=True),
+            }
+        for row in getattr(self, "battery_electricity_columns", {}).values():
+            lci.references[export.rev_inputs[row][0]] = {
+                "source": "carculator national electricity scenarios and voltage-delivery proxies",
+                "comment": json.dumps(battery_provenance, sort_keys=True),
+            }
 
         if software == "brightway2":
             return lci.write_bw2_lci(

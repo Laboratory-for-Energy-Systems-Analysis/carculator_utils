@@ -36,6 +36,20 @@ DOWNSTREAM_CASES = [
 
 
 def frozen_temporal_mix(inventory, schedule, value, combined_dim, year):
+    if inventory.battery_supply_rows:
+        battery = inventory.battery_electricity_mix.sel(calendar_year=year).values
+        inventory.background_configuration[
+            "temporal custom battery electricity mix"
+        ] = xr.DataArray(
+            np.broadcast_to(
+                battery, (schedule.sizes["calendar_year"], len(battery))
+            ).copy(),
+            dims=("calendar_year", "technology"),
+            coords={
+                "calendar_year": schedule.calendar_year,
+                "technology": inventory.battery_electricity_technologies,
+            },
+        )
     mix = inventory.electricity_mix.sel(
         value=value, combined_dim=combined_dim, year=year
     ).values

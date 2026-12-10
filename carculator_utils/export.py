@@ -9,6 +9,7 @@ import datetime
 import json
 import uuid
 import warnings
+from copy import deepcopy
 from numbers import Real
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -248,6 +249,14 @@ class ExportInventory:
 
                 list_exc.append(exc)
 
+            list_exc.extend(
+                deepcopy(
+                    getattr(self, "battery_residual_exchanges", {})
+                    .get(year, {})
+                    .get(tuple_output[0], [])
+                )
+            )
+
             source, comment = None, None
 
             if tuple_output[0] in self.references:
@@ -451,6 +460,13 @@ class ExportInventory:
 
         data = inventory.data
         omitted_noise = 0
+        recorded_indicators = 0
+        battery_names = {
+            name
+            for year in getattr(self, "battery_residual_exchanges", {}).values()
+            for name in year
+        }
+        verified_indicators = getattr(self, "battery_inventory_indicators", frozenset())
         for activity in data:
             exchanges = activity["exchanges"]
             noise = [e for e in exchanges if _is_noise_exchange(e)]
@@ -470,7 +486,34 @@ class ExportInventory:
                     )
                 ).strip()
             activity["exchanges"] = [e for e in exchanges if not _is_noise_exchange(e)]
-            omitted_noise += len(exchanges) - len(activity["exchanges"])
+            omitted_noise += len(noise)
+            if activity["name"] in battery_names:
+                indicators = [
+                    e
+                    for e in activity["exchanges"]
+                    if e["type"] == "biosphere"
+                    and (e["name"], tuple(e.get("categories", ())), e["unit"])
+                    in verified_indicators
+                ]
+                if indicators:
+                    activity["comment"] = (
+                        activity.get("comment", "")
+                        + " Battery inventory indicators retained as metadata (zero factors in all supported EF/ReCiPe categories): "
+                        + json.dumps(
+                            [
+                                {
+                                    key: e[key]
+                                    for key in ("name", "categories", "unit", "amount")
+                                }
+                                for e in indicators
+                            ],
+                            ensure_ascii=True,
+                        )
+                    ).strip()
+                    activity["exchanges"] = [
+                        e for e in activity["exchanges"] if e not in indicators
+                    ]
+                    recorded_indicators += len(indicators)
             # Same physical unit; Brightpath uses ecoinvent's person-kilometre
             # spelling. Apply it to both producers and consumers on this copy.
             for record in [activity, *activity["exchanges"]]:
@@ -519,6 +562,14 @@ class ExportInventory:
                 f"SimaPro export omits {omitted_noise} custom noise exchanges, "
                 "which its standard flow sections cannot represent. "
                 "Brightway and openLCA exports retain them.",
+                UserWarning,
+                stacklevel=3,
+            )
+        if recorded_indicators:
+            warnings.warn(
+                f"SimaPro retains {recorded_indicators} zero-characterized battery waste-summary indicators "
+                "in process comments because its elementary-flow sections cannot represent them. "
+                "Brightway and openLCA retain the exchanges.",
                 UserWarning,
                 stacklevel=3,
             )

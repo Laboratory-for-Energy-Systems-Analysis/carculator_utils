@@ -170,7 +170,9 @@ def completed(request):
         if key[0].startswith("HEV"):
             chemistry[key] = "NMC-811" if chemistry[key] == "LFP" else "LFP"
     source = array.copy(deep=True)
-    storage = {"electric": chemistry}
+    # These historical supplier/export assertions exercise the unmodified
+    # source inventories. Origin-specific exports have their own regressions.
+    storage = {"electric": chemistry, "origin": "source"}
     original_storage = deepcopy(storage)
     model = getattr(package, prefix + "Model")(
         array, country="CH", energy_storage=storage, **kwargs

@@ -53,6 +53,7 @@ def test_paths(repository, shard_index, shard_count):
 
 SMOKE = r"""
 import importlib, importlib.metadata, json, sys
+from copy import deepcopy
 from pathlib import Path
 import numpy as np
 from unittest.mock import patch
@@ -77,12 +78,23 @@ for name in sys.argv[1:]:
         _, array = module.fill_xarray_from_input_parameters(ip, scope={
             "size":[size], "powertrain":[powertrain], "year":[2020]})
         model = getattr(module,prefix+"Model")(array, **kwargs); model.set_all()
-        result = getattr(module,"Inventory"+prefix)(model).calculate_impacts()
+        inventory_class = getattr(module,"Inventory"+prefix)
+        result = inventory_class(model).calculate_impacts()
         assert np.isfinite(result.values).all()
         assert model["TtW energy"].item() > 0
+        origin_results = {}
+        for origin in ("FR", "source"):
+            comparison = deepcopy(model)
+            comparison.energy_storage["origin"] = origin
+            origin_results[origin] = inventory_class(comparison).calculate_impacts()
+            np.testing.assert_array_equal(comparison.array.values, model.array.values)
+        assert float(abs(result.sel(impact="energy storage") - origin_results["FR"].sel(impact="energy storage")).max()) > 1e-9
+        other = [label for label in result.impact.values if label != "energy storage"]
+        np.testing.assert_allclose(result.sel(impact=other), origin_results["FR"].sel(impact=other), rtol=1e-8, atol=1e-11)
         records.append({"package":name,"version":importlib.metadata.version(name),
             "ttw_energy":model["TtW energy"].item(),
-            "climate_change":result.sel(impact_category="climate change").sum().item()})
+            "climate_change":result.sel(impact_category="climate change").sum().item(),
+            "battery_origin_climate_change": {origin: value.sel(impact_category="climate change").sum().item() for origin,value in origin_results.items()}})
 Path("model-results.json").write_text(json.dumps(records,indent=2))
 assert not any(name.split('.')[0] in {'bw2io', 'bw2data', 'brightpath'} for name in sys.modules)
 """
