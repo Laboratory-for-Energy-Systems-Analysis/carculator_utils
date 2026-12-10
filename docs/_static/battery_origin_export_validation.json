@@ -1,0 +1,271 @@
+{
+  "project": "battery-origin-build",
+  "database": "carculator-ei312-premise254-static",
+  "functional_unit": "one vehicle kilometre",
+  "checks": [
+    {
+      "package": "carculator",
+      "origin": "CN",
+      "year": 2020,
+      "exported_activities": 26,
+      "maximum_relative_errors": {
+        "ef_midpoint": 3.85453728034237e-15,
+        "recipe_midpoint": 1.3637264155099084e-14,
+        "recipe_endpoint": 3.4110935150258144e-15
+      }
+    },
+    {
+      "package": "carculator",
+      "origin": "CN",
+      "year": 2030,
+      "exported_activities": 26,
+      "maximum_relative_errors": {
+        "ef_midpoint": 5.187756008765794e-15,
+        "recipe_midpoint": 1.6916220455101635e-14,
+        "recipe_endpoint": 3.725950139843917e-15
+      }
+    },
+    {
+      "package": "carculator",
+      "origin": "FR",
+      "year": 2020,
+      "exported_activities": 26,
+      "maximum_relative_errors": {
+        "ef_midpoint": 5.3280899192590515e-15,
+        "recipe_midpoint": 1.7608708193614072e-14,
+        "recipe_endpoint": 4.787424782025414e-15
+      }
+    },
+    {
+      "package": "carculator",
+      "origin": "FR",
+      "year": 2030,
+      "exported_activities": 26,
+      "maximum_relative_errors": {
+        "ef_midpoint": 6.066907380905386e-15,
+        "recipe_midpoint": 1.9141837132082665e-14,
+        "recipe_endpoint": 3.985683879765096e-15
+      }
+    },
+    {
+      "package": "carculator",
+      "origin": "source",
+      "year": 2020,
+      "exported_activities": 23,
+      "maximum_relative_errors": {
+        "ef_midpoint": 3.004520279831244e-15,
+        "recipe_midpoint": 1.6564448425971707e-14,
+        "recipe_endpoint": 6.3851528706227894e-15
+      }
+    },
+    {
+      "package": "carculator",
+      "origin": "source",
+      "year": 2030,
+      "exported_activities": 76,
+      "maximum_relative_errors": {
+        "ef_midpoint": 4.876396470202979e-15,
+        "recipe_midpoint": 1.800537758987187e-14,
+        "recipe_endpoint": 5.2348490199911644e-15
+      }
+    },
+    {
+      "package": "carculator_bus",
+      "origin": "CN",
+      "year": 2020,
+      "exported_activities": 86,
+      "maximum_relative_errors": {
+        "ef_midpoint": 6.218985898350678e-15,
+        "recipe_midpoint": 2.4743373224864993e-14,
+        "recipe_endpoint": 8.817987514807004e-15
+      }
+    },
+    {
+      "package": "carculator_bus",
+      "origin": "CN",
+      "year": 2030,
+      "exported_activities": 86,
+      "maximum_relative_errors": {
+        "ef_midpoint": 8.923734151059527e-15,
+        "recipe_midpoint": 2.5936781767705906e-14,
+        "recipe_endpoint": 8.904199122026988e-15
+      }
+    },
+    {
+      "package": "carculator_bus",
+      "origin": "FR",
+      "year": 2020,
+      "exported_activities": 86,
+      "maximum_relative_errors": {
+        "ef_midpoint": 6.929550818530017e-15,
+        "recipe_midpoint": 3.230668260219689e-14,
+        "recipe_endpoint": 1.1028860302727963e-14
+      }
+    },
+    {
+      "package": "carculator_bus",
+      "origin": "FR",
+      "year": 2030,
+      "exported_activities": 86,
+      "maximum_relative_errors": {
+        "ef_midpoint": 8.426600299420915e-15,
+        "recipe_midpoint": 3.0593462864063805e-14,
+        "recipe_endpoint": 1.150675118726846e-14
+      }
+    },
+    {
+      "package": "carculator_bus",
+      "origin": "source",
+      "year": 2020,
+      "exported_activities": 82,
+      "maximum_relative_errors": {
+        "ef_midpoint": 5.705549263923932e-15,
+        "recipe_midpoint": 2.9559318566877105e-14,
+        "recipe_endpoint": 1.0586774008480022e-14
+      }
+    },
+    {
+      "package": "carculator_bus",
+      "origin": "source",
+      "year": 2030,
+      "exported_activities": 82,
+      "maximum_relative_errors": {
+        "ef_midpoint": 6.366767046344337e-15,
+        "recipe_midpoint": 3.032508828309455e-14,
+        "recipe_endpoint": 1.2326166732320678e-14
+      }
+    },
+    {
+      "package": "carculator_truck",
+      "origin": "CN",
+      "year": 2020,
+      "exported_activities": 86,
+      "maximum_relative_errors": {
+        "ef_midpoint": 8.601451659950341e-15,
+        "recipe_midpoint": 4.371625905320322e-14,
+        "recipe_endpoint": 1.7337724998890263e-14
+      }
+    },
+    {
+      "package": "carculator_truck",
+      "origin": "CN",
+      "year": 2030,
+      "exported_activities": 86,
+      "maximum_relative_errors": {
+        "ef_midpoint": 1.1432093418569342e-14,
+        "recipe_midpoint": 4.77465032856625e-14,
+        "recipe_endpoint": 1.6955737127976787e-14
+      }
+    },
+    {
+      "package": "carculator_truck",
+      "origin": "FR",
+      "year": 2020,
+      "exported_activities": 86,
+      "maximum_relative_errors": {
+        "ef_midpoint": 1.0080784639048203e-14,
+        "recipe_midpoint": 5.515219550693022e-14,
+        "recipe_endpoint": 1.8690591301090365e-14
+      }
+    },
+    {
+      "package": "carculator_truck",
+      "origin": "FR",
+      "year": 2030,
+      "exported_activities": 86,
+      "maximum_relative_errors": {
+        "ef_midpoint": 1.1821290400496432e-14,
+        "recipe_midpoint": 5.153731121940957e-14,
+        "recipe_endpoint": 1.7446600371975856e-14
+      }
+    },
+    {
+      "package": "carculator_truck",
+      "origin": "source",
+      "year": 2020,
+      "exported_activities": 82,
+      "maximum_relative_errors": {
+        "ef_midpoint": 8.794824580796635e-15,
+        "recipe_midpoint": 5.0124152226731494e-14,
+        "recipe_endpoint": 1.846918296376245e-14
+      }
+    },
+    {
+      "package": "carculator_truck",
+      "origin": "source",
+      "year": 2030,
+      "exported_activities": 82,
+      "maximum_relative_errors": {
+        "ef_midpoint": 1.0927489954000406e-14,
+        "recipe_midpoint": 4.9673765611596207e-14,
+        "recipe_endpoint": 1.767488655632465e-14
+      }
+    },
+    {
+      "package": "carculator_two_wheeler",
+      "origin": "CN",
+      "year": 2020,
+      "exported_activities": 26,
+      "maximum_relative_errors": {
+        "ef_midpoint": 1.3680048605801546e-15,
+        "recipe_midpoint": 7.846327272437747e-15,
+        "recipe_endpoint": 2.4971567075202334e-15
+      }
+    },
+    {
+      "package": "carculator_two_wheeler",
+      "origin": "CN",
+      "year": 2030,
+      "exported_activities": 27,
+      "maximum_relative_errors": {
+        "ef_midpoint": 9.245790164836363e-16,
+        "recipe_midpoint": 1.1560939925794724e-14,
+        "recipe_endpoint": 2.7884689771799295e-15
+      }
+    },
+    {
+      "package": "carculator_two_wheeler",
+      "origin": "FR",
+      "year": 2020,
+      "exported_activities": 26,
+      "maximum_relative_errors": {
+        "ef_midpoint": 2.503390570728825e-15,
+        "recipe_midpoint": 1.249048060979539e-14,
+        "recipe_endpoint": 2.7652465426841583e-15
+      }
+    },
+    {
+      "package": "carculator_two_wheeler",
+      "origin": "FR",
+      "year": 2030,
+      "exported_activities": 27,
+      "maximum_relative_errors": {
+        "ef_midpoint": 1.675344002982336e-15,
+        "recipe_midpoint": 1.2377540660778611e-14,
+        "recipe_endpoint": 2.337771572973598e-15
+      }
+    },
+    {
+      "package": "carculator_two_wheeler",
+      "origin": "source",
+      "year": 2020,
+      "exported_activities": 23,
+      "maximum_relative_errors": {
+        "ef_midpoint": 2.7000455766692697e-15,
+        "recipe_midpoint": 9.843899503425045e-15,
+        "recipe_endpoint": 5.348019273120415e-15
+      }
+    },
+    {
+      "package": "carculator_two_wheeler",
+      "origin": "source",
+      "year": 2030,
+      "exported_activities": 77,
+      "maximum_relative_errors": {
+        "ef_midpoint": 1.567989508935591e-15,
+        "recipe_midpoint": 1.1760111485166076e-14,
+        "recipe_endpoint": 3.469001029007249e-15
+      }
+    }
+  ]
+}

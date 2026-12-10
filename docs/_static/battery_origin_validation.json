@@ -1,0 +1,769 @@
+{
+  "background_scenario": "static",
+  "method": "EF v3.1 climate change, GWP100",
+  "country_of_use": "CH",
+  "vehicle_unit": "kg CO2-eq per vehicle kilometre",
+  "battery_unit": "kg CO2-eq per kg traded battery",
+  "resource_sha256": "94ffc740a90a0537107886af721b1cac821cc5de83f71baaf9f2a24364be06e8",
+  "vehicles": [
+    {
+      "package": "carculator",
+      "size": "Medium",
+      "powertrain": "BEV",
+      "year": 2025,
+      "origin": "source",
+      "kg_co2e_per_vkm": 0.14636026856099194,
+      "battery_kg_co2e_per_vkm": 0.040328570839618494
+    },
+    {
+      "package": "carculator",
+      "size": "Medium",
+      "powertrain": "BEV",
+      "year": 2030,
+      "origin": "source",
+      "kg_co2e_per_vkm": 0.1314813757931047,
+      "battery_kg_co2e_per_vkm": 0.02531621320466999
+    },
+    {
+      "package": "carculator",
+      "size": "Medium",
+      "powertrain": "BEV",
+      "year": 2025,
+      "origin": "CN",
+      "kg_co2e_per_vkm": 0.16771022702208982,
+      "battery_kg_co2e_per_vkm": 0.06167852930071635
+    },
+    {
+      "package": "carculator",
+      "size": "Medium",
+      "powertrain": "BEV",
+      "year": 2030,
+      "origin": "CN",
+      "kg_co2e_per_vkm": 0.13960968361671258,
+      "battery_kg_co2e_per_vkm": 0.03344452102827786
+    },
+    {
+      "package": "carculator",
+      "size": "Medium",
+      "powertrain": "BEV",
+      "year": 2025,
+      "origin": "FR",
+      "kg_co2e_per_vkm": 0.12427007065008591,
+      "battery_kg_co2e_per_vkm": 0.018238372928712453
+    },
+    {
+      "package": "carculator",
+      "size": "Medium",
+      "powertrain": "BEV",
+      "year": 2030,
+      "origin": "FR",
+      "kg_co2e_per_vkm": 0.12402885098689037,
+      "battery_kg_co2e_per_vkm": 0.017863688398455656
+    },
+    {
+      "package": "carculator_bus",
+      "size": "13m-city",
+      "powertrain": "BEV-depot",
+      "year": 2025,
+      "origin": "source",
+      "kg_co2e_per_vkm": 0.46600094343715875,
+      "battery_kg_co2e_per_vkm": 0.09199943436750452
+    },
+    {
+      "package": "carculator_bus",
+      "size": "13m-city",
+      "powertrain": "BEV-depot",
+      "year": 2030,
+      "origin": "source",
+      "kg_co2e_per_vkm": 0.46426750530878325,
+      "battery_kg_co2e_per_vkm": 0.08603748195511551
+    },
+    {
+      "package": "carculator_bus",
+      "size": "13m-city",
+      "powertrain": "BEV-depot",
+      "year": 2025,
+      "origin": "CN",
+      "kg_co2e_per_vkm": 0.5195814371145145,
+      "battery_kg_co2e_per_vkm": 0.1455799280448603
+    },
+    {
+      "package": "carculator_bus",
+      "size": "13m-city",
+      "powertrain": "BEV-depot",
+      "year": 2030,
+      "origin": "CN",
+      "kg_co2e_per_vkm": 0.49339183176548773,
+      "battery_kg_co2e_per_vkm": 0.11516180841182001
+    },
+    {
+      "package": "carculator_bus",
+      "size": "13m-city",
+      "powertrain": "BEV-depot",
+      "year": 2025,
+      "origin": "FR",
+      "kg_co2e_per_vkm": 0.4162540813106589,
+      "battery_kg_co2e_per_vkm": 0.04225257224100464
+    },
+    {
+      "package": "carculator_bus",
+      "size": "13m-city",
+      "powertrain": "BEV-depot",
+      "year": 2030,
+      "origin": "FR",
+      "kg_co2e_per_vkm": 0.436752143348313,
+      "battery_kg_co2e_per_vkm": 0.058522119994645155
+    },
+    {
+      "package": "carculator_truck",
+      "size": "40t",
+      "powertrain": "BEV",
+      "year": 2025,
+      "origin": "source",
+      "kg_co2e_per_vkm": 0.5159930631701409,
+      "battery_kg_co2e_per_vkm": 0.06685945482915602
+    },
+    {
+      "package": "carculator_truck",
+      "size": "40t",
+      "powertrain": "BEV",
+      "year": 2030,
+      "origin": "source",
+      "kg_co2e_per_vkm": 0.4997113062030277,
+      "battery_kg_co2e_per_vkm": 0.056583200029599136
+    },
+    {
+      "package": "carculator_truck",
+      "size": "40t",
+      "powertrain": "BEV",
+      "year": 2025,
+      "origin": "CN",
+      "kg_co2e_per_vkm": 0.55138848020614,
+      "battery_kg_co2e_per_vkm": 0.10225487186515513
+    },
+    {
+      "package": "carculator_truck",
+      "size": "40t",
+      "powertrain": "BEV",
+      "year": 2030,
+      "origin": "CN",
+      "kg_co2e_per_vkm": 0.5164311540069347,
+      "battery_kg_co2e_per_vkm": 0.07330304783350616
+    },
+    {
+      "package": "carculator_truck",
+      "size": "40t",
+      "powertrain": "BEV",
+      "year": 2025,
+      "origin": "FR",
+      "kg_co2e_per_vkm": 0.4793704266957433,
+      "battery_kg_co2e_per_vkm": 0.030236818354758437
+    },
+    {
+      "package": "carculator_truck",
+      "size": "40t",
+      "powertrain": "BEV",
+      "year": 2030,
+      "origin": "FR",
+      "kg_co2e_per_vkm": 0.4807062017752366,
+      "battery_kg_co2e_per_vkm": 0.037578095601808005
+    },
+    {
+      "package": "carculator_two_wheeler",
+      "size": "Motorcycle 11-35kW",
+      "powertrain": "BEV",
+      "year": 2025,
+      "origin": "source",
+      "kg_co2e_per_vkm": 0.0552707661641324,
+      "battery_kg_co2e_per_vkm": 0.016131428335847398
+    },
+    {
+      "package": "carculator_two_wheeler",
+      "size": "Motorcycle 11-35kW",
+      "powertrain": "BEV",
+      "year": 2030,
+      "origin": "source",
+      "kg_co2e_per_vkm": 0.049494610789776045,
+      "battery_kg_co2e_per_vkm": 0.010126485281867999
+    },
+    {
+      "package": "carculator_two_wheeler",
+      "size": "Motorcycle 11-35kW",
+      "powertrain": "BEV",
+      "year": 2025,
+      "origin": "CN",
+      "kg_co2e_per_vkm": 0.06381074954857155,
+      "battery_kg_co2e_per_vkm": 0.024671411720286543
+    },
+    {
+      "package": "carculator_two_wheeler",
+      "size": "Motorcycle 11-35kW",
+      "powertrain": "BEV",
+      "year": 2030,
+      "origin": "CN",
+      "kg_co2e_per_vkm": 0.05274593391921919,
+      "battery_kg_co2e_per_vkm": 0.013377808411311143
+    },
+    {
+      "package": "carculator_two_wheeler",
+      "size": "Motorcycle 11-35kW",
+      "powertrain": "BEV",
+      "year": 2025,
+      "origin": "FR",
+      "kg_co2e_per_vkm": 0.04643468699976998,
+      "battery_kg_co2e_per_vkm": 0.007295349171484981
+    },
+    {
+      "package": "carculator_two_wheeler",
+      "size": "Motorcycle 11-35kW",
+      "powertrain": "BEV",
+      "year": 2030,
+      "origin": "FR",
+      "kg_co2e_per_vkm": 0.046513600867290304,
+      "battery_kg_co2e_per_vkm": 0.007145475359382268
+    }
+  ],
+  "unit_batteries": [
+    {
+      "chemistry": "NMC-111",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 22.20303794244528,
+      "origin": "source"
+    },
+    {
+      "chemistry": "NMC-532",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 21.430267831440112,
+      "origin": "source"
+    },
+    {
+      "chemistry": "NMC-622",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 21.884774975544325,
+      "origin": "source"
+    },
+    {
+      "chemistry": "NMC-811",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 20.164285929201956,
+      "origin": "source"
+    },
+    {
+      "chemistry": "NMC-955",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 12.658106922105677,
+      "origin": "source"
+    },
+    {
+      "chemistry": "LFP",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 15.186487644039959,
+      "origin": "source"
+    },
+    {
+      "chemistry": "NCA",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 21.9131247041623,
+      "origin": "source"
+    },
+    {
+      "chemistry": "LTO",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 24.750318682359577,
+      "origin": "source"
+    },
+    {
+      "chemistry": "Li-O2",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 24.937789291889402,
+      "origin": "source"
+    },
+    {
+      "chemistry": "Li-S",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 41.70885113948985,
+      "origin": "source"
+    },
+    {
+      "chemistry": "SiB",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 7.323455766707795,
+      "origin": "source"
+    },
+    {
+      "chemistry": "NMC-111",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 22.20303794244528,
+      "origin": "source"
+    },
+    {
+      "chemistry": "NMC-532",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 21.430267831440112,
+      "origin": "source"
+    },
+    {
+      "chemistry": "NMC-622",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 21.884774975544325,
+      "origin": "source"
+    },
+    {
+      "chemistry": "NMC-811",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 20.164285929201956,
+      "origin": "source"
+    },
+    {
+      "chemistry": "NMC-955",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 12.65810692210567,
+      "origin": "source"
+    },
+    {
+      "chemistry": "LFP",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 15.186487644039959,
+      "origin": "source"
+    },
+    {
+      "chemistry": "NCA",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 21.9131247041623,
+      "origin": "source"
+    },
+    {
+      "chemistry": "LTO",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 24.750318682359577,
+      "origin": "source"
+    },
+    {
+      "chemistry": "Li-O2",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 24.937789291889402,
+      "origin": "source"
+    },
+    {
+      "chemistry": "Li-S",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 41.70885113948985,
+      "origin": "source"
+    },
+    {
+      "chemistry": "SiB",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 7.323455766707795,
+      "origin": "source"
+    },
+    {
+      "chemistry": "NMC-111",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 39.64488243567046,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "NMC-532",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 33.19033965500295,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "NMC-622",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 34.6304734167261,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "NMC-811",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 30.83926542942354,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "NMC-955",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 19.608214952743634,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "LFP",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 14.104468661640187,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "NCA",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 34.053083343599226,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "LTO",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 30.134946987266154,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "Li-O2",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 26.003312388545975,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "Li-S",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 46.91890444415813,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "SiB",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 12.142057677700286,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "NMC-111",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 33.44615076177053,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "NMC-532",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 28.108171033442698,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "NMC-622",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 29.292933795810345,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "NMC-811",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 26.12265858459007,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "NMC-955",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 16.72226093657876,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "LFP",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 12.319374839829809,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "NCA",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 28.793567358265708,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "LTO",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 26.12910289432233,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "Li-O2",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 22.520464677050725,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "Li-S",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 41.97798692407541,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "SiB",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 10.327687287482227,
+      "origin": "CN"
+    },
+    {
+      "chemistry": "NMC-111",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 11.099687739058373,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "NMC-532",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 9.78687199546269,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "NMC-622",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 10.051018704512053,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "NMC-811",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 9.11918669472626,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "NMC-955",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 6.318135597559331,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "LFP",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 5.883956634235064,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "NCA",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 9.83291372791621,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "LTO",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 11.687614503066568,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "Li-O2",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 9.96468571310865,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "Li-S",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 24.166218295453504,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "SiB",
+      "year": 2025,
+      "kg_co2e_per_kg_battery": 3.786917825486207,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "NMC-111",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 16.71476933310025,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "NMC-532",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 14.390407128578286,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "NMC-622",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 14.885877620671852,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "NMC-811",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 13.391527237649434,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "NMC-955",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 8.931844424865204,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "LFP",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 7.500648204866905,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "NCA",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 14.59706563970377,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "LTO",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 15.315437535276079,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "Li-O2",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 13.119406617327268,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "Li-S",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 28.64237116511318,
+      "origin": "FR"
+    },
+    {
+      "chemistry": "SiB",
+      "year": 2030,
+      "kg_co2e_per_kg_battery": 5.430520625754799,
+      "origin": "FR"
+    }
+  ],
+  "source_parity": [
+    {
+      "scenario": "static",
+      "year": 2020,
+      "database": "carculator-ei312-premise254-static",
+      "build_sha256": "1d6828ba9313e553fb9e7167a83789211a1e10e350587e72aef62d4525849909",
+      "packaged_score_relative_errors": {
+        "ef_midpoint": 9.29501943598676e-15,
+        "recipe_midpoint": 4.070955165183808e-14,
+        "recipe_endpoint": 5.882134709245047e-14
+      }
+    },
+    {
+      "scenario": "SSP2-NPi",
+      "year": 2005,
+      "database": "carculator-ei312-premise254-SSP2-NPi-2005",
+      "build_sha256": "a4abf83e8637ea6fdcea367b15cde33c5c15f5aa1c1a205234a73de4ebc5d18e",
+      "packaged_score_relative_errors": {
+        "ef_midpoint": 8.746008032591667e-14,
+        "recipe_midpoint": 2.861423282417141e-13,
+        "recipe_endpoint": 5.824603402605971e-14
+      }
+    },
+    {
+      "scenario": "SSP2-NPi",
+      "year": 2010,
+      "database": "carculator-ei312-premise254-SSP2-NPi-2010",
+      "build_sha256": "22db68555c086e4e3c48c0dda09aeed0e2210bcb37ca18e33f9494d7badf9a19",
+      "packaged_score_relative_errors": {
+        "ef_midpoint": 4.892184185162502e-15,
+        "recipe_midpoint": 9.348159440099596e-14,
+        "recipe_endpoint": 4.783100184702722e-15
+      }
+    },
+    {
+      "scenario": "SSP2-NPi",
+      "year": 2020,
+      "database": "carculator-ei312-premise254-SSP2-NPi-2020",
+      "build_sha256": "05bccfa01729afe737f96de49864d21aa172702f61c9a7e6047959a46c776fae",
+      "packaged_score_relative_errors": {
+        "ef_midpoint": 1.3692683110341794e-14,
+        "recipe_midpoint": 4.595229496676704e-15,
+        "recipe_endpoint": 1.0431146002230296e-14
+      }
+    },
+    {
+      "scenario": "SSP2-NPi",
+      "year": 2030,
+      "database": "carculator-ei312-premise254-SSP2-NPi-2030",
+      "build_sha256": "5a7f7cf34f71c429b008d4d64616dd905f1ee3c5a6229b25fb252f50ae2da8d6",
+      "packaged_score_relative_errors": {
+        "ef_midpoint": 7.791956895088623e-15,
+        "recipe_midpoint": 7.84370035861955e-15,
+        "recipe_endpoint": 8.002505146100242e-15
+      }
+    },
+    {
+      "scenario": "SSP2-NPi",
+      "year": 2040,
+      "database": "carculator-ei312-premise254-SSP2-NPi-2040",
+      "build_sha256": "c4cea005eddd29dc86c45823dc5bf51f6c566d1307aa349ec4c8ab9673787e23",
+      "packaged_score_relative_errors": {
+        "ef_midpoint": 6.0230981470857805e-15,
+        "recipe_midpoint": 6.82969353725136e-15,
+        "recipe_endpoint": 5.86777445888038e-15
+      }
+    },
+    {
+      "scenario": "SSP2-NPi",
+      "year": 2050,
+      "database": "carculator-ei312-premise254-SSP2-NPi-2050",
+      "build_sha256": "9d30195619f3679c6e7d5b98eda6b73fa0e1cb1425a374dbfb054e1fb8ff479a",
+      "packaged_score_relative_errors": {
+        "ef_midpoint": 7.521553512519221e-15,
+        "recipe_midpoint": 6.962300072258775e-15,
+        "recipe_endpoint": 7.475429747313041e-15
+      }
+    },
+    {
+      "scenario": "SSP2-PkBudg1000",
+      "year": 2030,
+      "database": "carculator-ei312-premise254-SSP2-PkBudg1000-2030",
+      "build_sha256": "5aafcc178c7faaf3d22240024ec6c97689d33dd1de7ddff47c3d048ce6290e6f",
+      "packaged_score_relative_errors": {
+        "ef_midpoint": 5.699778487943089e-15,
+        "recipe_midpoint": 5.8742387835963585e-15,
+        "recipe_endpoint": 2.474813908032952e-14
+      }
+    },
+    {
+      "scenario": "SSP2-PkBudg1000",
+      "year": 2040,
+      "database": "carculator-ei312-premise254-SSP2-PkBudg1000-2040",
+      "build_sha256": "45b70edcef1322444a25b11ef1c888417703e006427c739da32c6bf6edeb985b",
+      "packaged_score_relative_errors": {
+        "ef_midpoint": 4.434436800178116e-15,
+        "recipe_midpoint": 4.910272655131174e-15,
+        "recipe_endpoint": 4.686018666588018e-15
+      }
+    },
+    {
+      "scenario": "SSP2-PkBudg1000",
+      "year": 2050,
+      "database": "carculator-ei312-premise254-SSP2-PkBudg1000-2050",
+      "build_sha256": "9c936a8f7da78cdd5b05d0f68cb081627567b1c9a1e6d26ec424e119e49cf198",
+      "packaged_score_relative_errors": {
+        "ef_midpoint": 4.657375627844966e-15,
+        "recipe_midpoint": 4.375749945252461e-15,
+        "recipe_endpoint": 4.941001496368664e-15
+      }
+    },
+    {
+      "scenario": "SSP2-PkBudg650",
+      "year": 2030,
+      "database": "carculator-ei312-premise254-SSP2-PkBudg650-2030",
+      "build_sha256": "e7c37e57eaa4c6e21c5db8d318be4f474df3b2a6ddb50ed693cc64a1d276df06",
+      "packaged_score_relative_errors": {
+        "ef_midpoint": 7.898651736197742e-15,
+        "recipe_midpoint": 1.417019000781476e-14,
+        "recipe_endpoint": 7.850591463439352e-15
+      }
+    },
+    {
+      "scenario": "SSP2-PkBudg650",
+      "year": 2040,
+      "database": "carculator-ei312-premise254-SSP2-PkBudg650-2040",
+      "build_sha256": "706449cf908e335ff51e0d5c7cd71615c7f25d8f49f2dad4825f825176b97ee5",
+      "packaged_score_relative_errors": {
+        "ef_midpoint": 3.940538756754781e-15,
+        "recipe_midpoint": 4.03629773713464e-15,
+        "recipe_endpoint": 4.293621186496933e-15
+      }
+    },
+    {
+      "scenario": "SSP2-PkBudg650",
+      "year": 2050,
+      "database": "carculator-ei312-premise254-SSP2-PkBudg650-2050",
+      "build_sha256": "24f7002e52ff2b9d7c0497e070478c1c74fc903060556cf3616f28b60c2d2987",
+      "packaged_score_relative_errors": {
+        "ef_midpoint": 2.8732415372996805e-15,
+        "recipe_midpoint": 3.917962110343791e-15,
+        "recipe_endpoint": 3.444291330604977e-15
+      }
+    }
+  ]
+}

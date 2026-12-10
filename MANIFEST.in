@@ -7,6 +7,8 @@ include dev/rebuild_iam.py dev/rebuild_iam_databases.py dev/compile_iam_matrices
 include dev/iam_matrix_tools.py dev/update_iam_b_matrices.py
 include dev/compile_photovoltaic.py
 include dev/compile_battery_supply.py dev/battery_matrix_tools.py dev/audit_battery_origin.py
+include dev/validate_battery_exports.py
+include dev/validate_battery_supply.py
 include dev/validate_photovoltaic.py
 include dev/correct_hydrogen_tanks.py
 include dev/validate_iam_models.py dev/validate_iam_exports.py

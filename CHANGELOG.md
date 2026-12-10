@@ -4,6 +4,13 @@ Notable user-facing changes to `carculator_utils`.
 
 ## [Unreleased]
 
+- Restore battery-origin electricity across the upstream battery supply chain,
+  including ordinary grids and aluminium/cobalt industry electricity. The
+  existing default `origin="CN"` now changes impacts; `origin="source"` preserves
+  the original geographic supplies. Use manufacturing/event-year mixes,
+  voltage-specific delivery, and export the remaining elementary-flow inventory.
+  See the [battery electricity guide](docs/battery_supply.rst).
+
 - Add optional calendar-year lifecycle scheduling and LCIA across car, truck,
   bus and two-wheeler inventories. Preserve cohort and event-year coordinates,
   exact annual distance, discrete component replacements, final end of life,

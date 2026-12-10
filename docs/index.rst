@@ -34,6 +34,7 @@ Inputs and assumptions
    input_completeness
    repeated_runs
    battery_costs
+   battery_supply
    cost_uncertainty
    base_costs
    fuel_catalogue
