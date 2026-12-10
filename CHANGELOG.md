@@ -2,7 +2,7 @@
 
 Notable user-facing changes to `carculator_utils`.
 
-## [Unreleased]
+## [1.3.8] - Unreleased
 
 - Restore battery-origin electricity across the upstream battery supply chain,
   including ordinary grids and aluminium/cobalt industry electricity. The

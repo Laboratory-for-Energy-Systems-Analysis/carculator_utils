@@ -1,10 +1,10 @@
-# Releasing carculator_utils 1.3.7
+# Releasing carculator_utils 1.3.8
 
 Use Python 3.12 and the matching family release set:
 
 | Package | Release version |
 | --- | --- |
-| `carculator_utils` | 1.3.7 |
+| `carculator_utils` | 1.3.8 |
 | `carculator` | 1.9.7 |
 | `carculator_truck` | 0.5.2 |
 | `carculator_bus` | 0.1.2 |
@@ -15,7 +15,7 @@ Use Python 3.12 and the matching family release set:
    Preserve local notebooks and inventories; commit only the intended release files.
 2. Check `carculator_utils/_version.py`, `conda/meta.yaml` and dependency metadata together.
    Sphinx reads the package version automatically. All vehicle packages require
-   `carculator_utils>=1.3.7`, including the optional export extras.
+   `carculator_utils>=1.3.8`, including the optional export extras.
 3. Build and verify actual artifacts from this checkout (use a new output directory):
 
 ```bash
@@ -71,14 +71,14 @@ these text-file conventions; retain their exact-byte manifest checks.
 
 ```bash
 python -m pip install twine
-python -m twine check --strict /tmp/carculator-family-release-check/wheels/carculator_utils-1.3.7-py3-none-any.whl /tmp/carculator-family-release-check/wheels/carculator_utils-1.3.7.tar.gz
+python -m twine check --strict /tmp/carculator-family-release-check/wheels/carculator_utils-1.3.8-py3-none-any.whl /tmp/carculator-family-release-check/wheels/carculator_utils-1.3.8.tar.gz
 ```
 
-5. Publish `carculator_utils` **first** and confirm that 1.3.7 is available before
+5. Publish `carculator_utils` **first** and confirm that 1.3.8 is available before
    publishing the four vehicle packages. The same ordering applies to conda.
    Replace `Unreleased` with the actual publication date in the changelog, commit
    the final release metadata, and verify the final artifacts. Create an annotated
-   `v.1.3.7` tag on that reviewed commit, following existing tag conventions.
+   `v.1.3.8` tag on that reviewed commit, following existing tag conventions.
    Do not reuse an existing tag or upload a different build under the same version.
 6. Publish the GitHub release for the reviewed tag. The `main.yml` workflow
    verifies installed artifacts on Linux, macOS, and Windows before uploading the
@@ -103,6 +103,22 @@ job to pass, using the tagged utils checkout.
 The metadata and README examples target this release; older published
 packages may not provide the documented APIs or 2025 defaults.
 
+
+## Draft 1.3.8 preparation
+
+The GitHub release remains a draft until publication is explicitly requested.
+The draft includes every change since 1.3.7, including calendar-year lifecycle
+accounting and the restored battery-origin electricity scenario. Default
+`origin="CN"` now changes results; `origin="source"` preserves the previous
+battery supply. See `docs/battery_supply.rst` for boundaries and migration.
+
+The four vehicle libraries require utils >=1.3.8 in their next-release metadata,
+including export extras and conda. Their existing published >=1.3.7 constraints
+already accept 1.3.8 on a fresh install or explicit utils upgrade. An existing
+environment is not upgraded automatically. Publish utils first; no vehicle
+release is required solely to make the existing published constraints accept it.
+CI checks the candidate utils default branch unless CARCULATOR_UTILS_REF is set.
+Keep production service Git pins separate from library dependency requirements.
 
 ## Coordinated release on 2026-10-11
 
