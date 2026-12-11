@@ -25,6 +25,7 @@ from scipy import sparse
 from . import DATA_DIR
 from .background_systems import BackgroundSystemModel
 from .battery_supply import (
+    battery_calendar_mixes,
     battery_export_exchanges,
     set_battery_year,
     specialize_battery_supplies,
@@ -442,6 +443,13 @@ class Inventory:
         self.remove_non_compliant_vehicles()
         specialize_electricity_supplies(self)
         specialize_battery_supplies(self)
+        stage_overrides = self.battery_electricity_provenance.get("stage_overrides", {})
+        if stage_overrides:
+            details = ", ".join(
+                f"{stage}={grid['origin'] if grid['mix'] == 'country' else 'custom'}"
+                for stage, grid in stage_overrides.items()
+            )
+            print(f" * Battery grid overrides by stage: {details}.")
         self.lifecycle_events = self._build_lifecycle_event_registry()
 
     @property
@@ -1007,25 +1015,11 @@ class Inventory:
             "temporal battery electricity horizon", "hold"
         )
         if getattr(self, "battery_supply_rows", {}):
-            if (
-                self.background_configuration.get("custom battery electricity mix")
-                is not None
-                and self.background_configuration.get(
-                    "temporal custom battery electricity mix"
-                )
-                is None
-            ):
-                raise ValueError(
-                    "Temporal impacts need an explicit 'temporal custom battery electricity mix' when battery manufacturing uses a custom mix."
-                )
-            calendar_battery_electricity = annual_mix(
-                self.battery_electricity_generation,
+            calendar_battery_electricity = battery_calendar_mixes(
+                self,
                 schedule.calendar_year.values,
-                self.battery_electricity_technologies,
-                self.background_configuration.get(
-                    "temporal custom battery electricity mix"
-                ),
-                horizon_policy=battery_horizon,
+                temporal=True,
+                horizon=battery_horizon,
             )
         events = self.lifecycle_events.events
         scheduled = [
@@ -1108,9 +1102,10 @@ class Inventory:
                             calendar_year,
                             background_horizon=policy.background_horizon,
                             electricity_horizon=battery_horizon,
-                            custom_mix=calendar_battery_electricity.isel(
-                                calendar_year=[calendar_index]
-                            ),
+                            grid_mixes={
+                                stage: mix.isel(calendar_year=[calendar_index])
+                                for stage, mix in calendar_battery_electricity.items()
+                            },
                         )
                     factors = {}
                     for row in biosphere:
@@ -2307,7 +2302,7 @@ class Inventory:
         if len(battery_tech) == 0:
             battery_tech = ["NMC-622"]
 
-        battery_origin = self.vm.energy_storage.get("origin", "CN")
+        battery_origin = self.vm.energy_storage.get("origin", "source")
 
         print(
             f"Battery supply electricity: {battery_origin}; chemistry/ies: {battery_tech}.",
@@ -2994,11 +2989,12 @@ class Inventory:
                 "source": "ecoinvent 3.12 cutoff and premise 2.5.4; electricity-separated battery inventory",
                 "comment": json.dumps(battery_provenance, sort_keys=True),
             }
-        for row in getattr(self, "battery_electricity_columns", {}).values():
-            lci.references[export.rev_inputs[row][0]] = {
-                "source": "carculator national electricity scenarios and voltage-delivery proxies",
-                "comment": json.dumps(battery_provenance, sort_keys=True),
-            }
+        for grid in getattr(self, "battery_grids", {}).values():
+            for row in grid["columns"].values():
+                lci.references[export.rev_inputs[row][0]] = {
+                    "source": "carculator national electricity scenarios and voltage-delivery proxies",
+                    "comment": json.dumps(grid["provenance"], sort_keys=True),
+                }
 
         if software == "brightway2":
             return lci.write_bw2_lci(

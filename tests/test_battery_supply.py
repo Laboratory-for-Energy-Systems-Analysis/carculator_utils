@@ -16,7 +16,12 @@ from scipy import sparse
 from scipy.sparse.linalg import spsolve
 
 from carculator_utils.battery_supply import (
+    STAGE_MIX,
+    TEMPORAL_STAGE_MIX,
+    battery_calendar_mixes,
     battery_export_exchanges,
+    load_battery_stage_source,
+    load_battery_stages,
     load_battery_supply,
     select_background,
     set_battery_year,
@@ -52,6 +57,55 @@ def test_decomposition_preserves_cycles_signed_exchanges_and_nonunit_production(
     assert quantities[2, 0] > 0
     assert residual[1, 0] < 0  # uptake/substitution signs survive
 
+    residual, _, original, removed, supply, solve_inventory = (
+        module.decompose_electricity(
+            sparse.csc_matrix(matrix),
+            biosphere,
+            demand,
+            {2, 3},
+            {2, 3},
+            {2},
+            return_boundary=True,
+        )
+    )
+    by_stage = module.stage_electricity(
+        removed, supply, {2: "MV"}, ("manufacturing", "extraction", "other", "other")
+    )
+    # Material throughput is 3 times battery throughput, so the signed
+    # feedback leaves a net production coefficient of 2 - 0.1 * 3.
+    np.testing.assert_allclose(by_stage[2, 1], np.array([4, 8]) / 1.7)
+    np.testing.assert_allclose(by_stage.sum(axis=0)[1], quantities[2])
+    source_inventory = module.stage_source_inventory(
+        removed,
+        supply,
+        {2: "MV"},
+        ("manufacturing", "extraction", "other", "other"),
+        solve_inventory,
+    )
+    np.testing.assert_allclose(residual + source_inventory.sum(axis=0), original)
+    np.testing.assert_array_equal(source_inventory[0], 0)
+    assert module.battery_stage(("cobalt production", "GLO", "kg", "cobalt")) == "mixed"
+    assert (
+        module.battery_stage(("spodumene production", "AU", "kg", "spodumene"))
+        == "extraction"
+    )
+    assert (
+        module.battery_stage(("battery cell production, LFP", "CN", "kg", "cell"))
+        == "manufacturing"
+    )
+    assert (
+        module.battery_stage(
+            ("NMC811 oxide production, for Li-ion battery", "CN", "kg", "oxide")
+        )
+        == "manufacturing"
+    )
+    assert (
+        module.battery_stage(
+            ("lithium carbonate production, from spodumene", "CN", "kg", "carbonate")
+        )
+        == "refining"
+    )
+
 
 def test_background_selection_uses_historical_npi_and_explicit_horizon():
     metadata = {
@@ -84,6 +138,50 @@ def test_complete_resource_has_exact_residual_characterization():
             expected, arrays["scores_" + group], rtol=1e-11, atol=1e-12
         )
     assert not arrays["electricity"].flags.writeable
+
+
+def test_static_stage_bundle_reconciles_and_keeps_integrated_cobalt_separate():
+    metadata, arrays = load_battery_supply()
+    staged, quantities = load_battery_stages()
+    i = metadata["chemistries"].index("NMC-811")
+    totals = quantities[0, :, :, i].sum(axis=-1)
+    np.testing.assert_allclose(quantities[0].sum(axis=0), arrays["electricity"][0])
+    assert totals[staged["stages"].index("mixed")] > 18.76
+    assert totals[staged["stages"].index("extraction")] == pytest.approx(1.02, abs=0.01)
+    assert totals[staged["stages"].index("manufacturing")] > 2.19
+    assert not quantities.flags.writeable
+
+
+def test_source_electricity_by_stage_reconstructs_the_original_scores():
+    metadata, arrays = load_battery_supply()
+    stages, _ = load_battery_stages()
+    database_index = {
+        row["database"]: i for i, row in enumerate(metadata["backgrounds"])
+    }
+    indices = [database_index[row["database"]] for row in stages["backgrounds"]]
+    assert indices == list(range(len(metadata["backgrounds"])))
+    original = arrays["residual_inventory"][indices] + load_battery_stage_source().sum(
+        axis=1
+    )
+    for group in metadata["categories"]:
+        np.testing.assert_allclose(
+            arrays["cf_" + group] @ original,
+            arrays["source_scores_" + group][indices],
+            rtol=5e-6,
+            atol=1e-11,
+        )
+
+
+def test_stage_coverage_rejects_missing_years_without_filling_from_static():
+    from carculator_utils.battery_supply import _check_stage_coverage
+
+    metadata, _ = load_battery_supply()
+    records = metadata["backgrounds"]
+    incomplete = {"backgrounds": [r for r in records if r["year"] != 2030]}
+    _check_stage_coverage(metadata, incomplete, "static")
+    with pytest.raises(ValueError, match="unavailable for scenario"):
+        _check_stage_coverage(metadata, incomplete, "SSP2-PkBudg650")
+    _check_stage_coverage(metadata, metadata, "SSP2-PkBudg650")
 
 
 @pytest.mark.parametrize("characterized", [False, True])
@@ -146,7 +244,7 @@ def car_model():
             "year": [2025, 2030],
         },
     )
-    model = car.CarModel(array)
+    model = car.CarModel(array, energy_storage={"origin": "CN"})
     model.set_all()
     return model, car.InventoryCar
 
@@ -493,3 +591,218 @@ def test_family_origin_respects_year_and_sample_mass(
     assert not np.array_equal(
         inventories[0].calculate_impacts(), inventories[1].calculate_impacts()
     )
+
+
+@pytest.mark.family
+def test_stage_grids_isolate_delivered_demands_and_keep_other_source_grids(car_model):
+    model, cls = car_model
+    selected = deepcopy(model)
+    selected.energy_storage["origin"] = "source"
+    first = cls(selected, scenario="static")
+    baseline = first.calculate_impacts()
+    changed = cls(
+        selected,
+        scenario="static",
+        background_configuration={STAGE_MIX: {"extraction": "FR"}},
+    )
+    metadata, arrays = load_battery_supply()
+    staged, quantities = load_battery_stages()
+    assert set(changed.battery_grids) == {"extraction"}
+    stage_index = staged["stages"].index("extraction")
+    extract = quantities[0, stage_index]
+    stage_source = load_battery_stage_source()[0]
+    residual = arrays["residual_inventory"][0] + np.delete(
+        stage_source, stage_index, axis=0
+    ).sum(axis=0)
+    # Omissions are preserved as the full original supplier LCI, not an
+    # approximation reconstructed from the default country's generation shares.
+    group = f"{changed.method}_{changed.indicator}"
+    residual_scores = arrays["cf_" + group] @ residual
+    for row, chemistry in changed.battery_supply_rows.items():
+        markets = list(changed.battery_grids["extraction"]["columns"].values())
+        expected = np.broadcast_to(extract[:, chemistry, None], (3, 2))
+        np.testing.assert_allclose(-changed.A[0, markets, row, :], expected)
+        np.testing.assert_allclose(
+            changed.B.values[:, :, row],
+            np.broadcast_to(residual_scores[:, chemistry], changed.B.shape[:2]),
+        )
+    outcome = changed.calculate_impacts()
+    assert (
+        float(
+            abs(
+                outcome.sel(impact="energy storage")
+                - baseline.sel(impact="energy storage")
+            ).max()
+        )
+        > 1e-8
+    )
+    other = [v for v in baseline.impact.values if v != "energy storage"]
+    xr.testing.assert_allclose(outcome.sel(impact=other), baseline.sel(impact=other))
+
+
+@pytest.mark.family
+def test_default_model_preserves_original_battery_grid(car_model):
+    model, cls = car_model
+    default = type(model)(model.array.copy(deep=True))
+    assert default.energy_storage["origin"] == "source"
+    default.set_all()
+    inventory = cls(default, scenario="static")
+    assert not inventory.battery_supply_rows
+    assert not getattr(inventory, "battery_grids", {})
+
+
+@pytest.mark.family
+@pytest.mark.parametrize("scenario", ["SSP2-NPi", "SSP2-PkBudg1000", "SSP2-PkBudg650"])
+def test_prospective_stage_quantities_are_interpolated_for_each_year(
+    car_model, scenario
+):
+    staged, demand = load_battery_stages()
+    model, cls = car_model
+    inventory = cls(
+        model,
+        scenario=scenario,
+        background_configuration={STAGE_MIX: {"refining": "FR"}},
+    )
+    refining = demand[:, staged["stages"].index("refining")]
+    earlier = next(
+        i
+        for i, background in enumerate(staged["backgrounds"])
+        if (background["scenario"], background["year"]) == ("SSP2-NPi", 2020)
+    )
+    later = next(
+        i
+        for i, background in enumerate(staged["backgrounds"])
+        if (background["scenario"], background["year"]) == (scenario, 2030)
+    )
+    columns = list(inventory.battery_grids["refining"]["columns"].values())
+    for row, chemistry in inventory.battery_supply_rows.items():
+        np.testing.assert_allclose(
+            -inventory.A[0, columns, row, 0],
+            (refining[earlier, :, chemistry] + refining[later, :, chemistry]) / 2,
+        )
+        np.testing.assert_allclose(
+            -inventory.A[0, columns, row, 1], refining[later, :, chemistry]
+        )
+    assert np.isfinite(inventory.calculate_impacts()).all()
+
+
+@pytest.mark.family
+@pytest.mark.parametrize(
+    "configuration,scenario,origin,error",
+    [
+        ({STAGE_MIX: {"transport": "CN"}}, "static", "CN", "must map battery stages"),
+        ({STAGE_MIX: {"refining": "NO_SUCH_COUNTRY"}}, "static", "CN", "origin"),
+        (
+            {STAGE_MIX: {"refining": "CN"}, "custom battery electricity mix": [[1]]},
+            "static",
+            "source",
+            "either a whole-battery",
+        ),
+        ({TEMPORAL_STAGE_MIX: {"refining": [[1]]}}, "static", "CN", "matching stages"),
+    ],
+)
+def test_stage_configuration_errors(car_model, configuration, scenario, origin, error):
+    model, cls = car_model
+    selected = deepcopy(model)
+    selected.energy_storage["origin"] = origin
+    with pytest.raises(ValueError, match=error):
+        cls(selected, scenario=scenario, background_configuration=configuration)
+
+
+@pytest.mark.family
+def test_stage_custom_calendar_mix_keeps_cohort_and_event_grids_independent(car_model):
+    model, cls = car_model
+    first = cls(model, scenario="static")
+    technologies = first.battery_electricity_technologies
+    shares = xr.DataArray(
+        np.eye(len(technologies))[[0, 1]],
+        dims=("year", "technology"),
+        coords={"year": [2025, 2030], "technology": technologies},
+    ).transpose("technology", "year")
+    inventory = cls(
+        model,
+        scenario="static",
+        background_configuration={STAGE_MIX: {"refining": shares, "mixed": "FR"}},
+    )
+    years = inventory.lifecycle_schedule().calendar_year.values
+    with pytest.raises(ValueError, match=TEMPORAL_STAGE_MIX):
+        inventory.calculate_temporal_impacts()
+    calendar = np.eye(len(technologies))[np.arange(len(years)) % 2]
+    inventory.background_configuration[TEMPORAL_STAGE_MIX] = {"refining": calendar}
+    observed = battery_calendar_mixes(inventory, years, temporal=True)
+    np.testing.assert_array_equal(observed["refining"], calendar)
+    # Inspect actual matrix routing as well as labelled calendar shares.
+    matrix = inventory.A[0, :, :, 0].copy()
+    set_battery_year(
+        inventory,
+        matrix,
+        years[1],
+        grid_mixes={
+            stage: mix.isel(calendar_year=[1]) for stage, mix in observed.items()
+        },
+    )
+    grid = inventory.battery_grids["refining"]
+    generators = [inventory.inputs[grid["mapping"][t]] for t in technologies]
+    np.testing.assert_allclose(
+        matrix[generators, grid["columns"]["MV"]], -calendar[1] * grid["losses"]["MV"]
+    )
+    before = inventory.A.copy()
+    assert np.isfinite(inventory.calculate_temporal_impacts()).all()
+    np.testing.assert_array_equal(inventory.A, before)
+
+
+@pytest.mark.family
+@pytest.mark.export
+def test_export_preserves_stage_electricity_quantities(car_model, tmp_path):
+    from brightpath import BrightwayInventory
+
+    model, cls = car_model
+    inventory = cls(
+        model,
+        scenario="static",
+        background_configuration={STAGE_MIX: {"extraction": "FR"}},
+    )
+    original = inventory.A.copy()
+    contents = inventory.export_lci(
+        software="brightway2", format="string", ecoinvent_version="3.12"
+    )
+    metadata, _ = load_battery_supply()
+    stage = inventory.battery_grids["extraction"]
+    for j, content in enumerate(contents):
+        year = inventory.scope["year"][j]
+        chemistry = model.energy_storage["electric"][("BEV", "Medium", year)]
+        row = next(
+            row
+            for row, index in inventory.battery_supply_rows.items()
+            if metadata["chemistries"][index] == chemistry
+        )
+        path = tmp_path / f"staged-{j}.xlsx"
+        path.write_bytes(content)
+        loaded = BrightwayInventory.from_excel(path).data
+        battery = next(a for a in loaded if a["name"] == inventory.rev_inputs[row][0])
+        expected_biosphere = battery_export_exchanges(inventory, year)[battery["name"]]
+        observed_co2 = sum(
+            exchange["amount"]
+            for exchange in battery["exchanges"]
+            if exchange["type"] == "biosphere"
+            and exchange["name"] == "Carbon dioxide, fossil"
+            and exchange["categories"][0] == "air"
+        )
+        expected_co2 = sum(
+            exchange["amount"]
+            for exchange in expected_biosphere
+            if exchange["name"] == "Carbon dioxide, fossil"
+            and exchange["categories"][0] == "air"
+        )
+        assert observed_co2 == pytest.approx(expected_co2, rel=1e-9, abs=1e-10)
+        for market in stage["markets"]:
+            delivered = sum(
+                exchange["amount"]
+                for exchange in battery["exchanges"]
+                if exchange["type"] == "technosphere" and exchange["name"] == market[0]
+            )
+            assert delivered == pytest.approx(
+                -original[0, inventory.inputs[market], row, j]
+            )
+            assert any(a["name"] == market[0] and a["location"] == "FR" for a in loaded)
+    np.testing.assert_array_equal(inventory.A, original)

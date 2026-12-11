@@ -7,3 +7,4 @@ carculator_utils/data/emission_factors/*.json text eol=lf
 carculator_utils/data/emission_factors/*.yaml text eol=lf
 carculator_utils/data/IAM/*.csv text eol=lf
 carculator_utils/data/IAM/*.json text eol=lf
+carculator_utils/data/battery_supply/*.json text eol=lf

@@ -11,7 +11,13 @@ import json
 from pathlib import Path
 
 import numpy as np
-from battery_matrix_tools import decompose_electricity
+from battery_matrix_tools import (
+    BATTERY_STAGES,
+    battery_stage,
+    decompose_electricity,
+    stage_electricity,
+    stage_source_inventory,
+)
 from compile_iam_matrices import (
     activity_index,
     load_factors,
@@ -19,8 +25,8 @@ from compile_iam_matrices import (
     load_policy,
     migration_chain,
 )
-from iam_matrix_tools import flow_label, load_labels, resolve_activity
-from rebuild_iam import database_plan
+from iam_matrix_tools import activity_label, flow_label, load_labels, resolve_activity
+from rebuild_iam import PREMISE_VERSION, database_plan
 from scipy import sparse
 from scipy.sparse.linalg import splu
 
@@ -66,7 +72,7 @@ def battery_foreground(bd, index, lca, markets, roots, chain, overrides):
     positions = {label: i for i, label in enumerate(labels)}
     packaged = sparse.load_npz(folder / "A_matrix.npz").tocsc()
     manifest = json.loads((folder / "build_manifest.json").read_text())
-    foreground = {positions[tuple(r["label"])] for r in manifest["foreground"]}
+    foreground = {positions[tuple(r["label"])]: r for r in manifest["foreground"]}
     pending = [positions[label] for label in markets if positions[label] in foreground]
     needed = set()
     while pending:
@@ -132,7 +138,26 @@ def battery_foreground(bd, index, lca, markets, roots, chain, overrides):
         and labels[old][3].startswith("electricity")
         and "capacity" not in labels[old][3]
     }
-    return augmented, biosphere, demands, flows, flow_indices, electricity_clones
+    clone_stages = {}
+    for old, new in clones.items():
+        label = labels[old]
+        # Fixed recipes need not exist as activities in the scenario. Only
+        # borrow industry metadata when the recorded source is available.
+        source = tuple(foreground[old]["source_label"])
+        targets = index.get(source, ())
+        classifications = (
+            targets[0].get("classifications", ()) if len(targets) == 1 else ()
+        )
+        clone_stages[new] = battery_stage(label, classifications)
+    return (
+        augmented,
+        biosphere,
+        demands,
+        flows,
+        flow_indices,
+        electricity_clones,
+        clone_stages,
+    )
 
 
 def compile_database(bd, database, markets, entries, factors):
@@ -153,9 +178,15 @@ def compile_database(bd, database, markets, entries, factors):
         roots.append(index[targets[0][0]][0])
     lca = bc.LCA({roots[0].id: 1})
     lca.load_lci_data()
-    matrix, biosphere, demands, flows, flow_indices, electricity_clones = (
-        battery_foreground(bd, index, lca, markets, roots, chain, overrides)
-    )
+    (
+        matrix,
+        biosphere,
+        demands,
+        flows,
+        flow_indices,
+        electricity_clones,
+        clone_stages,
+    ) = battery_foreground(bd, index, lca, markets, roots, chain, overrides)
     nodes = list(bd.Database(database))
     electricity = [
         n
@@ -180,14 +211,17 @@ def compile_database(bd, database, markets, entries, factors):
             if product in VOLTAGES
         }
     )
-    residual, quantities, original = decompose_electricity(
-        matrix,
-        biosphere,
-        demands,
-        electricity_rows,
-        electricity_columns,
-        replaced,
-        factorize=factorize,
+    residual, quantities, original, removed, cut_supply, solve_inventory = (
+        decompose_electricity(
+            matrix,
+            biosphere,
+            demands,
+            electricity_rows,
+            electricity_columns,
+            replaced,
+            factorize=factorize,
+            return_boundary=True,
+        )
     )
     characterized, source_scores, cf_arrays = {}, {}, {}
     for group in dict.fromkeys(entry.group for entry in entries):
@@ -204,7 +238,31 @@ def compile_database(bd, database, markets, entries, factors):
     demand = np.zeros((3, len(roots)))
     for row, voltage in replaced.items():
         demand[["HV", "MV", "LV"].index(voltage)] += quantities[row]
-    return flows, residual, demand, characterized, source_scores, cf_arrays
+    consumer_stages = ["other"] * matrix.shape[1]
+    for node in nodes:
+        consumer_stages[lca.dicts.activity[node.id]] = battery_stage(
+            activity_label(node), node.get("classifications", ())
+        )
+    for col, stage in clone_stages.items():
+        consumer_stages[col] = stage
+    by_stage = stage_electricity(removed, cut_supply, replaced, consumer_stages)
+    np.testing.assert_allclose(by_stage.sum(axis=0), demand, rtol=1e-8, atol=1e-10)
+    source_stages = stage_source_inventory(
+        removed, cut_supply, replaced, consumer_stages, solve_inventory
+    )
+    np.testing.assert_allclose(
+        residual + source_stages.sum(axis=0), original, rtol=1e-7, atol=1e-11
+    )
+    return (
+        flows,
+        residual,
+        demand,
+        by_stage,
+        source_stages,
+        characterized,
+        source_scores,
+        cf_arrays,
+    )
 
 
 def verify_packaged_scores(folder, labels, markets, plan, source):
@@ -232,15 +290,85 @@ def verify_packaged_scores(folder, labels, markets, plan, source):
     return errors
 
 
+def write_stage_resource(
+    output, metadata, records, electricity, source, source_inventory=None
+):
+    """Bind stage quantities to the exact aggregate resource they reconcile to."""
+    sidecar = {
+        "schema": 1,
+        "battery_resource_sha256": metadata["resource_sha256"],
+        "stages": list(BATTERY_STAGES),
+        "backgrounds": [
+            {
+                key: record[key]
+                for key in ("scenario", "year", "database", "build_sha256")
+                if key in record
+            }
+            for record in records
+        ],
+        "classifier_sha256": digest(ROOT / "dev/battery_matrix_tools.py"),
+        "source": source,
+        "electricity": electricity.tolist(),
+    }
+    if source_inventory is not None:
+        resource = output / "stage_source.npz"
+        np.savez_compressed(resource, inventory=source_inventory)
+        sidecar["source_inventory_sha256"] = digest(resource)
+    (output / "stages.json").write_text(json.dumps(sidecar, indent=2) + "\n")
+
+
+def write_stages_for_shipped_resource(
+    output, records, electricity, flows, source_inventory
+):
+    """Publish stage attribution without replacing the existing aggregate LCI."""
+    folder = ROOT / "carculator_utils/data/battery_supply"
+    metadata = json.loads((folder / "metadata.json").read_text())
+    resource = folder / "inventories.npz"
+    if digest(resource) != metadata["resource_sha256"]:
+        raise ValueError("Shipped battery inventory checksum mismatch.")
+    for key in ("scenario", "year", "database"):
+        if [r[key] for r in records] != [r[key] for r in metadata["backgrounds"]]:
+            raise ValueError(f"Rebuilt battery background {key} does not match.")
+    if list(MARKETS) != metadata["chemistries"] or flows != metadata["flows"]:
+        raise ValueError("Rebuilt battery chemistry or biosphere index does not match.")
+    with np.load(resource, allow_pickle=False) as shipped:
+        np.testing.assert_allclose(
+            electricity.sum(axis=1), shipped["electricity"], rtol=1e-8, atol=1e-10
+        )
+        original = shipped["residual_inventory"] + source_inventory.sum(axis=1)
+        for group in metadata["categories"]:
+            np.testing.assert_allclose(
+                shipped["cf_" + group] @ original,
+                shipped["source_scores_" + group],
+                rtol=5e-6,
+                atol=1e-11,
+            )
+    write_stage_resource(
+        output,
+        metadata,
+        records,
+        electricity,
+        "Certified ecoinvent 3.12 cutoff and premise scenario builds; "
+        "first-boundary kWh reconciled to the shipped voltage totals.",
+        source_inventory,
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", required=True)
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--resume", action="store_true")
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--compile-one",
         help="Compile one certified database checkpoint without publishing resources",
+    )
+    mode.add_argument(
+        "--stage-resource-only",
+        action="store_true",
+        help="Write stages.json against the unchanged shipped aggregate inventory",
     )
     args = parser.parse_args()
     import bw2data as bd
@@ -273,6 +401,8 @@ def main():
         cache.mkdir(parents=True, exist_ok=True)
         records = []
         all_arrays = {}
+        stage_arrays = []
+        stage_sources = []
         reference_flows, cf_reference = None, None
         for plan in database_plan():
             name = plan["name"]
@@ -280,7 +410,18 @@ def main():
                 continue
             report = args.workspace / "database-reports" / (name + ".json")
             built = json.loads(report.read_text())
-            if not built.get("written") or built["project"] != args.project:
+            if (
+                not built.get("written")
+                or built["project"] != args.project
+                or built["premise_version"] != PREMISE_VERSION
+                or built["static"] != plan["static"]
+                or built["scenario"]
+                != {
+                    "model": "remind",
+                    "pathway": plan["pathway"],
+                    "year": plan["year"],
+                }
+            ):
                 raise ValueError(f"Uncertified database: {name}")
             path = cache / (name + ".npz")
             metadata_path = cache / (name + ".json")
@@ -298,13 +439,27 @@ def main():
             if (
                 not args.resume
                 or not path.exists()
-                or current.get("compiler_schema") != 2
+                or current.get("compiler_schema") != 4
+                or current.get("classifier_sha256")
+                != digest(ROOT / "dev/battery_matrix_tools.py")
             ):
                 print(f"Compiling battery supply: {name}", flush=True)
-                flows, residual, demand, scores, source_scores, cfs = compile_database(
-                    bd, name, markets, entries, factors
-                )
-                arrays = {"residual_inventory": residual, "electricity": demand}
+                (
+                    flows,
+                    residual,
+                    demand,
+                    by_stage,
+                    source_inventory,
+                    scores,
+                    source_scores,
+                    cfs,
+                ) = compile_database(bd, name, markets, entries, factors)
+                arrays = {
+                    "residual_inventory": residual,
+                    "electricity": demand,
+                    "electricity_by_stage": by_stage,
+                    "stage_source_inventory": source_inventory,
+                }
                 arrays.update({"scores_" + k: v for k, v in scores.items()})
                 arrays.update(
                     {"source_scores_" + k: v for k, v in source_scores.items()}
@@ -316,7 +471,10 @@ def main():
                         {
                             "flows": flows,
                             "build_sha256": digest(report),
-                            "compiler_schema": 2,
+                            "compiler_schema": 4,
+                            "classifier_sha256": digest(
+                                ROOT / "dev/battery_matrix_tools.py"
+                            ),
                             "iam_resource_hashes": iam_hashes,
                         }
                     )
@@ -339,7 +497,11 @@ def main():
             with np.load(path, allow_pickle=False) as source:
                 errors = verify_packaged_scores(folder, labels, markets, plan, source)
                 for key in source.files:
-                    if key.startswith("cf_"):
+                    if key == "electricity_by_stage":
+                        stage_arrays.append(source[key].copy())
+                    elif key == "stage_source_inventory":
+                        stage_sources.append(source[key].copy())
+                    elif key.startswith("cf_"):
                         if cf_reference is None:
                             cf_reference = {}
                         if key in cf_reference:
@@ -359,6 +521,17 @@ def main():
                 }
             )
         arrays = {key: np.stack(values) for key, values in all_arrays.items()}
+        stage_electricity = np.stack(stage_arrays)
+        stage_source = np.stack(stage_sources)
+        if args.stage_resource_only:
+            write_stages_for_shipped_resource(
+                args.output, records, stage_electricity, reference_flows, stage_source
+            )
+            print(
+                f"Compiled stage resource against shipped totals: {args.output}",
+                flush=True,
+            )
+            return
         arrays.update(cf_reference)
         resource = args.output / "inventories.npz"
         np.savez_compressed(resource, **arrays)
@@ -399,6 +572,14 @@ def main():
         }
         (args.output / "metadata.json").write_text(
             json.dumps(metadata, indent=2) + "\n"
+        )
+        write_stage_resource(
+            args.output,
+            metadata,
+            records,
+            stage_electricity,
+            "Certified ecoinvent 3.12 cutoff and premise scenario builds",
+            stage_source,
         )
         print(f"Compiled complete battery resources: {args.output}", flush=True)
     finally:

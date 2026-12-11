@@ -1,6 +1,28 @@
 Release notes
 =============
 
+1.3.9
+-----
+
+Battery electricity is an opt-in change. With no battery electricity
+setting, extraction, refining and manufacturing keep their original
+suppliers. A stage-specific override changes only the stages it names.
+Combined mining-and-refining operations retain their original supply unless
+the separate ``mixed`` setting is used. The stage options cover the static
+and all bundled prospective backgrounds. See :doc:`battery_supply` for usage.
+
+If a 1.3.8 study relied on the implicit China mix, explicitly set
+``energy_storage={"origin": "CN"}`` without a stage override to reproduce
+that setting. Otherwise, recalculate saved inventory results before
+comparing versions.
+
+1.3.8
+-----
+
+Added optional calendar-year lifecycle scheduling and restored the use of
+battery origin in inventory calculations and exports. See :doc:`temporal_lca`
+and the changelog for details.
+
 1.3.7
 -----
 

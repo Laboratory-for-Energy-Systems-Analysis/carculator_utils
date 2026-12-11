@@ -2,7 +2,21 @@
 
 Notable user-facing changes to `carculator_utils`.
 
-## [1.3.8] - Unreleased
+## [1.3.9] - Unreleased
+
+- Add independent battery supply-chain electricity mixes for extraction and
+  concentration, refining, and manufacturing (including cell and pack assembly).
+  Only explicitly selected stages change. Integrated mining and refining have
+  an optional `mixed` setting, with no inferred split.
+- Preserve original electricity suppliers by default and for all stages omitted
+  from a stage override. To reproduce the implicit 1.3.8 whole-battery China
+  mix, set `energy_storage={"origin": "CN"}` without stage overrides.
+- Apply stage-specific mixes in ordinary and calendar-year LCIA and in exports.
+  The 13 bundled backgrounds retain voltage-specific demand and reconstruct the
+  original source results in all supported EF and ReCiPe categories.
+  See the [battery electricity guide](docs/battery_supply.rst).
+
+## [1.3.8] - 2026-12-10
 
 - Restore battery-origin electricity across the upstream battery supply chain,
   including ordinary grids and aluminium/cobalt industry electricity. The

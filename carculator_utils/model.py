@@ -254,7 +254,12 @@ class VehicleModel:
         self._battery_cost_inputs = capture_inputs(self.array)
         self._set_battery_cost_overrides(battery_costs)
         self._validate_phev_battery_costs()
+        explicit_battery_origin = "origin" in self.energy_storage
         self.set_battery_chemistry()
+        # A geography set by a chemistry hook is not an explicit request to
+        # change electricity. Leave the bare model's empty storage untouched.
+        if not explicit_battery_origin and "origin" in self.energy_storage:
+            self.energy_storage["origin"] = "source"
         self.set_battery_preferences()
 
     def __call__(self, key: Union[str, List]):

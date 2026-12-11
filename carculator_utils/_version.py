@@ -1,6 +1,6 @@
 """Package version; readable by the build backend without runtime imports."""
 
-VERSION = "1.3.8"
+VERSION = "1.3.9"
 __version__ = tuple(
     int(part) if part.isdigit() else part for part in VERSION.split(".")
 )

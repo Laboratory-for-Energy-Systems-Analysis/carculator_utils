@@ -1,10 +1,10 @@
-# Releasing carculator_utils 1.3.8
+# Releasing carculator_utils 1.3.9
 
 Use Python 3.12 and the matching family release set:
 
 | Package | Release version |
 | --- | --- |
-| `carculator_utils` | 1.3.8 |
+| `carculator_utils` | 1.3.9 |
 | `carculator` | 1.9.7 |
 | `carculator_truck` | 0.5.2 |
 | `carculator_bus` | 0.1.2 |
@@ -14,8 +14,9 @@ Use Python 3.12 and the matching family release set:
 1. Review `CHANGELOG.md`, known limitations in `docs/validity.rst`, and the worktree.
    Preserve local notebooks and inventories; commit only the intended release files.
 2. Check `carculator_utils/_version.py`, `conda/meta.yaml` and dependency metadata together.
-   Sphinx reads the package version automatically. All vehicle packages require
-   `carculator_utils>=1.3.8`, including the optional export extras.
+   Sphinx reads the package version automatically. This utils-only release
+   is compatible with the vehicle packages in the table above. No sibling
+   dependency floor needs updating for the draft.
 3. Build and verify actual artifacts from this checkout (use a new output directory):
 
 ```bash
@@ -71,14 +72,14 @@ these text-file conventions; retain their exact-byte manifest checks.
 
 ```bash
 python -m pip install twine
-python -m twine check --strict /tmp/carculator-family-release-check/wheels/carculator_utils-1.3.8-py3-none-any.whl /tmp/carculator-family-release-check/wheels/carculator_utils-1.3.8.tar.gz
+python -m twine check --strict /tmp/carculator-family-release-check/wheels/carculator_utils-1.3.9-py3-none-any.whl /tmp/carculator-family-release-check/wheels/carculator_utils-1.3.9.tar.gz
 ```
 
-5. Publish `carculator_utils` **first** and confirm that 1.3.8 is available before
-   publishing the four vehicle packages. The same ordering applies to conda.
+5. Publish `carculator_utils` **first** if making a coordinated release.
+   A utils-only release does not require publishing any vehicle packages.
    Replace `Unreleased` with the actual publication date in the changelog, commit
    the final release metadata, and verify the final artifacts. Create an annotated
-   `v.1.3.8` tag on that reviewed commit, following existing tag conventions.
+   `v.1.3.9` tag on that reviewed commit, following existing tag conventions.
    Do not reuse an existing tag or upload a different build under the same version.
 6. Publish the GitHub release for the reviewed tag. The `main.yml` workflow
    verifies installed artifacts on Linux, macOS, and Windows before uploading the
@@ -104,21 +105,20 @@ The metadata and README examples target this release; older published
 packages may not provide the documented APIs or 2025 defaults.
 
 
-## Draft 1.3.8 preparation
+## Draft 1.3.9 preparation
 
-The GitHub release remains a draft until publication is explicitly requested.
-The draft includes every change since 1.3.7, including calendar-year lifecycle
-accounting and the restored battery-origin electricity scenario. Default
-`origin="CN"` now changes results; `origin="source"` preserves the previous
-battery supply. See `docs/battery_supply.rst` for boundaries and migration.
+The GitHub release stays a draft until publication is requested. Version
+1.3.8 was already published and must not be retagged or replaced. The 1.3.9
+draft adds stage-specific battery electricity overrides and preserves the
+original suppliers by default and in unselected stages. See
+`docs/battery_supply.rst` for setup and migration.
 
-The four vehicle libraries require utils >=1.3.8 in their next-release metadata,
-including export extras and conda. Their existing published >=1.3.7 constraints
-already accept 1.3.8 on a fresh install or explicit utils upgrade. An existing
-environment is not upgraded automatically. Publish utils first; no vehicle
-release is required solely to make the existing published constraints accept it.
-CI checks the candidate utils default branch unless CARCULATOR_UTILS_REF is set.
-Keep production service Git pins separate from library dependency requirements.
+The published vehicle packages' existing utils minimum-version constraints
+already accept 1.3.9 on a fresh install or explicit utils upgrade. An existing
+environment is not upgraded automatically. No vehicle release is required
+solely to adopt this update. CI uses the candidate utils checkout when
+verifying its release commit. Keep production service Git pins separate from
+library dependency requirements.
 
 ## Coordinated release on 2026-10-11
 

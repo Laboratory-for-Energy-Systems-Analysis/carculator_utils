@@ -6,7 +6,7 @@ Shared physics, parameter handling, background systems, inventories and export m
 [![PyPI](https://img.shields.io/pypi/v/carculator_utils)](https://pypi.org/project/carculator_utils/)
 
 Developed at the [Paul Scherrer Institute](https://www.psi.ch/en).
-This checkout prepares the unpublished release **1.3.8**; see [CHANGELOG.md](https://github.com/Laboratory-for-Energy-Systems-Analysis/carculator_utils/blob/master/CHANGELOG.md) for release status and changes.
+This checkout targets **1.3.9**. See [CHANGELOG.md](https://github.com/Laboratory-for-Energy-Systems-Analysis/carculator_utils/blob/master/CHANGELOG.md) for release status and changes.
 
 ## Installation
 
@@ -22,17 +22,18 @@ On Windows, activate with `.venv\Scripts\activate`. After publication, install
 this release from PyPI:
 
 ```bash
-python -m pip install "carculator_utils==1.3.8"
+python -m pip install "carculator_utils==1.3.9"
 ```
 
-Before publication, use the matching source checkouts as described under development.
+Before publication, use the source checkout as described under development.
+The previous published release is available as `carculator_utils==1.3.8`.
 Core calculations use bundled resources and need no Brightway project, ecoinvent
 installation or network access. Brightpath supplies Brightway Excel, SimaPro CSV
 and openLCA JSON-LD export as a runtime dependency. To select the tested legacy
 Brightway stack:
 
 ```bash
-python -m pip install "carculator_utils[excel,brightway]==1.3.8"
+python -m pip install "carculator_utils[excel,brightway]==1.3.9"
 ```
 
 The Brightway extra supports the legacy stack (`bw2io<0.9`, `bw2data<4`,
@@ -47,7 +48,7 @@ background/elementary-flow linking before calculation. See the
 
 | Package | Prepared version |
 | --- | --- |
-| `carculator_utils` | 1.3.8 |
+| `carculator_utils` | 1.3.9 |
 | `carculator` | 1.9.7 |
 | `carculator_truck` | 0.5.2 |
 | `carculator_bus` | 0.1.2 |
@@ -78,6 +79,11 @@ and **ecoinvent 3.12 cutoff**. B contains precomputed LCIA coefficients.
 See the [rebuild and validation guide](docs/background_rebuild.rst) for scenarios,
 reproducible scripts and source hashes. The former `NMC-523` option is now
 `NMC-532`, using the actual 5:3:2 chemistry; update custom chemistry selections.
+
+Battery supply uses the original electricity suppliers by default. To change
+only the specified stages, configure `battery electricity by stage` in the
+vehicle inventory. An explicit whole-battery origin still opts into a common
+mix. See the [battery electricity guide](docs/battery_supply.rst).
 
 Explicit battery unit prices now survive chemistry selection and cost adjustment.
 Use `battery_costs` for scoped prices, including zero or values equal to packaged

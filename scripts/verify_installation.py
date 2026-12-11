@@ -71,7 +71,9 @@ for name in sys.argv[1:]:
         assert ".".join(map(str, module.__version__)) == importlib.metadata.version(name)
         if name not in cases:
             from carculator_utils.background_systems import BackgroundSystemModel
+            from carculator_utils.battery_supply import load_battery_stage_source
             BackgroundSystemModel()
+            load_battery_stage_source()
             continue
         prefix, size, powertrain, kwargs = cases[name]
         ip = getattr(module, prefix+"InputParameters")(); ip.static()
@@ -89,8 +91,15 @@ for name in sys.argv[1:]:
             origin_results[origin] = inventory_class(comparison).calculate_impacts()
             np.testing.assert_array_equal(comparison.array.values, model.array.values)
         assert float(abs(result.sel(impact="energy storage") - origin_results["FR"].sel(impact="energy storage")).max()) > 1e-9
+        np.testing.assert_array_equal(result.values, origin_results["source"].values)
         other = [label for label in result.impact.values if label != "energy storage"]
         np.testing.assert_allclose(result.sel(impact=other), origin_results["FR"].sel(impact=other), rtol=1e-8, atol=1e-11)
+        staged = inventory_class(
+            model,
+            background_configuration={"battery electricity by stage": {"manufacturing": "FR"}},
+        ).calculate_impacts()
+        assert float(abs(staged.sel(impact="energy storage") - result.sel(impact="energy storage")).max()) > 1e-9
+        np.testing.assert_allclose(result.sel(impact=other), staged.sel(impact=other), rtol=1e-8, atol=1e-11)
         records.append({"package":name,"version":importlib.metadata.version(name),
             "ttw_energy":model["TtW energy"].item(),
             "climate_change":result.sel(impact_category="climate change").sum().item(),

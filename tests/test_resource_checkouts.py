@@ -12,17 +12,22 @@ from carculator_utils import DATA_DIR
 
 
 @pytest.mark.parametrize("autocrlf", ["false", "true"])
-@pytest.mark.parametrize("group", ["emission_factors", "IAM"])
+@pytest.mark.parametrize("group", ["emission_factors", "IAM", "battery_supply"])
 def test_resource_fingerprints_survive_git_checkout(tmp_path, group, autocrlf):
     folder = DATA_DIR / group
     if group == "emission_factors":
         manifest = json.loads((folder / "provenance.json").read_text(encoding="utf-8"))
         hashes = {name: record["sha256"] for name, record in manifest["files"].items()}
-    else:
+    elif group == "IAM":
         manifest = json.loads(
             (folder / "build_manifest.json").read_text(encoding="utf-8")
         )
         hashes = manifest["resource_hashes"]
+    else:
+        hashes = {
+            name: hashlib.sha256((folder / name).read_bytes()).hexdigest()
+            for name in ("metadata.json", "stages.json")
+        }
     # Binary matrices already have exact-byte checks in test_iam_bundle.
     hashes = {
         name: digest
